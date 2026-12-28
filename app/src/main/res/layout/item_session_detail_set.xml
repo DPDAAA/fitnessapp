@@ -43,6 +43,15 @@
         android:textSize="16sp"
         android:background="@drawable/bg_rounded_chip" />
 
+    <ImageButton
+        android:id="@+id/btn_set_note"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:src="@android:drawable/ic_menu_edit"
+        android:contentDescription="@string/set_note_add"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        app:tint="@color/text_secondary" />
+
     <!-- Check Indicator -->
     <ImageView
         android:id="@+id/img_check_indicator"

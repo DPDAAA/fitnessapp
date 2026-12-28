@@ -1,12 +1,12 @@
 package com.example.fitnessapp;
 
-import android.app.Dialog;
 import android.content.Intent;
 import android.os.Bundle;
-import android.widget.ArrayAdapter;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.EditText;
-import android.widget.Spinner;
-import android.widget.Toast;
+import android.widget.TextView;
+import com.example.fitnessapp.util.ExerciseCatalog;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -18,11 +18,15 @@ import com.example.fitnessapp.adapter.ExerciseListAdapter;
 import com.example.fitnessapp.model.Exercise;
 import com.example.fitnessapp.storage.WorkoutRepository;
 import java.util.List;
+import android.view.View;
+import com.example.fitnessapp.ui.ExerciseEditorDialog;
 
 public class SelectExerciseActivity extends AppCompatActivity {
 
     private WorkoutRepository repo;
     private RecyclerView recycler;
+    private EditText search;
+    private List<Exercise> exercises;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,52 +44,46 @@ public class SelectExerciseActivity extends AppCompatActivity {
         recycler = findViewById(R.id.recycler_exercises);
         recycler.setLayoutManager(new LinearLayoutManager(this));
         
+        search = findViewById(R.id.exercise_search);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) { showFilteredExercises(); }
+        });
+        getSupportFragmentManager().setFragmentResultListener(ExerciseEditorDialog.RESULT_KEY, this, (key, result) -> {
+            search.setText("");
+            loadExercises();
+            long savedId = result.getLong("id", -1);
+            for (int i = 0; i < exercises.size(); i++) {
+                if (exercises.get(i).getId() == savedId) {
+                    recycler.scrollToPosition(i);
+                    break;
+                }
+            }
+        });
         loadExercises();
-
-        findViewById(R.id.fab_create_exercise).setOnClickListener(v -> showCreateExerciseDialog());
+        findViewById(R.id.fab_create_exercise).setOnClickListener(v ->
+                ExerciseEditorDialog.newInstance(0, "", "").show(getSupportFragmentManager(), "exercise_editor"));
     }
 
     private void loadExercises() {
-        List<Exercise> exercises = repo.getAllExercises();
-        ExerciseListAdapter adapter = new ExerciseListAdapter(exercises, exercise -> {
+        exercises = ExerciseCatalog.grouped(repo.getAllExercises(),
+                getResources().getStringArray(R.array.muscle_groups), getString(R.string.exercise_other));
+        showFilteredExercises();
+    }
+
+    private void showFilteredExercises() {
+        List<Exercise> visible = ExerciseCatalog.search(exercises, search.getText().toString());
+        TextView empty = findViewById(R.id.tv_empty_exercises);
+        empty.setText(exercises.isEmpty() ? R.string.exercise_catalog_empty : R.string.exercise_no_match);
+        empty.setVisibility(visible.isEmpty() ? View.VISIBLE : View.GONE);
+        ExerciseListAdapter adapter = new ExerciseListAdapter(visible, exercise -> {
             Intent result = new Intent();
             result.putExtra("EXERCISE_ID", exercise.getId());
             setResult(RESULT_OK, result);
             finish();
         });
         recycler.setAdapter(adapter);
-    }
-
-    private void showCreateExerciseDialog() {
-        Dialog dialog = new Dialog(this);
-        dialog.setContentView(R.layout.dialog_create_exercise);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
-
-        EditText editName = dialog.findViewById(R.id.edit_name);
-        Spinner spinnerMuscle = dialog.findViewById(R.id.spinner_muscle);
-        
-        String[] muscles = {"Brust", "Rücken", "Schulter", "Bizeps", "Trizeps", "Beine", "Waden", "Bauch", "Sonstige"};
-        // Use custom layouts for high contrast dark theme compatibility
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.spinner_item_muscle, muscles);
-        adapter.setDropDownViewResource(R.layout.spinner_dropdown_item_muscle);
-        spinnerMuscle.setAdapter(adapter);
-
-        dialog.findViewById(R.id.btn_cancel).setOnClickListener(v -> dialog.dismiss());
-        dialog.findViewById(R.id.btn_save).setOnClickListener(v -> {
-            String name = editName.getText().toString().trim();
-            if (name.isEmpty()) {
-                Toast.makeText(this, "Name erforderlich", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            String muscle = spinnerMuscle.getSelectedItem().toString();
-            repo.insertExercise(new Exercise(name, muscle));
-            dialog.dismiss();
-            loadExercises();
-        });
-
-        dialog.show();
     }
 
     @Override

@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="16dp"
+    android:layout_marginHorizontal="10dp"
     android:layout_marginVertical="8dp"
     app:cardBackgroundColor="@color/black_surface"
     app:cardCornerRadius="12dp"
@@ -20,7 +20,7 @@
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="10dp"
             android:paddingBottom="8dp">
 
             <ImageView
@@ -38,7 +38,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_toEndOf="@id/img_drag"
-                android:text="Exercise Name"
+                android:layout_toStartOf="@id/btn_delete"
                 android:textColor="@color/text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -49,7 +49,7 @@
                 android:layout_height="wrap_content"
                 android:layout_below="@id/tv_exercise_name"
                 android:layout_toEndOf="@id/img_drag"
-                android:text="Muscle Group"
+                android:layout_toStartOf="@id/btn_delete"
                 android:textColor="@color/text_secondary"
                 android:textSize="14sp" />
 
@@ -59,22 +59,24 @@
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
+                android:contentDescription="@string/active_remove"
+                android:minHeight="48dp" android:minWidth="48dp"
                 android:src="@drawable/ic_delete"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:padding="8dp"
                 app:tint="@color/text_secondary" />
         </RelativeLayout>
 
-        <!-- Previous Data -->
-        <TextView
-            android:id="@+id/tv_previous_data"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="16dp"
-            android:paddingBottom="8dp"
-            android:text="Letztes Mal: 3 Sätze"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:paddingHorizontal="8dp">
+            <TextView style="@style/SetColumn" android:layout_width="26dp" android:text="@string/active_number" />
+            <TextView android:id="@+id/previous_label" style="@style/SetColumn" android:layout_weight="1.25" android:text="@string/active_previous" />
+            <TextView style="@style/SetColumn" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:text="@string/active_weight" />
+            <TextView style="@style/SetColumn" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:text="@string/active_reps" />
+            <Space android:layout_width="96dp" android:layout_height="1dp" />
+        </LinearLayout>
 
         <!-- Sets Container -->
         <!-- We use a LinearLayout for sets to avoid EditText focus loss when recycling -->
@@ -90,8 +92,8 @@
             style="?attr/borderlessButtonStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="+ Satz hinzufügen"
-            android:textColor="@color/text_secondary" />
+            android:text="@string/active_new_set"
+            android:textColor="#EF928C" />
 
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

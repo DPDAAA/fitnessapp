@@ -34,7 +34,7 @@ public class ExerciseProgressAdapter extends RecyclerView.Adapter<ExerciseProgre
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         ExerciseProgressEntry entry = entries.get(position);
-        holder.tvDate.setText(TimeUtils.formatDate(entry.getStartTimeMs()));
+        holder.tvDate.setText(TimeUtils.formatDate(entry.getStartTimeMs()) + " · " + setsSummary(entry));
         
         holder.setsContainer.removeAllViews();
         List<WorkoutSet> sets = entry.getCompletedSets();
@@ -43,6 +43,12 @@ public class ExerciseProgressAdapter extends RecyclerView.Adapter<ExerciseProgre
             View setView = LayoutInflater.from(holder.setsContainer.getContext())
                     .inflate(R.layout.item_session_detail_set, holder.setsContainer, false);
             
+            View noteButton = setView.findViewById(R.id.btn_set_note);
+            noteButton.setVisibility(set.getNote().isEmpty() ? View.GONE : View.VISIBLE);
+            noteButton.setContentDescription(setView.getContext().getString(R.string.set_note_read));
+            noteButton.setOnClickListener(v -> new android.app.AlertDialog.Builder(v.getContext())
+                    .setTitle(R.string.set_note_title).setMessage(set.getNote())
+                    .setPositiveButton(android.R.string.ok, null).show());
             TextView tvNum = setView.findViewById(R.id.tv_set_number);
             TextView tvWeight = setView.findViewById(R.id.tv_weight);
             TextView tvReps = setView.findViewById(R.id.tv_reps);
@@ -58,6 +64,11 @@ public class ExerciseProgressAdapter extends RecyclerView.Adapter<ExerciseProgre
             
             holder.setsContainer.addView(setView);
         }
+    }
+
+    private String setsSummary(ExerciseProgressEntry entry) {
+        return entry.getCompletedSets().size() + " Sätze · " + entry.getTotalReps() + " Wdh.\nVolumen: "
+                + (entry.getHeaviestSet() == null ? "–" : SettingsManager.formatVolume(entry.getVolume()));
     }
 
     @Override

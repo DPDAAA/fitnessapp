@@ -1,0 +1,54 @@
+<resources>
+    <color name="active_accent">#EF928C</color>
+    <color name="active_done">#20734F</color>
+    <string name="active_free">Freies Training</string>
+    <string name="active_finish">Beenden</string>
+    <string name="active_add">Übung hinzufügen</string>
+    <string name="active_empty">Füge deine erste Übung hinzu.</string>
+    <plurals name="active_sets">
+        <item quantity="one">%1$d Satz erledigt</item>
+        <item quantity="other">%1$d Sätze erledigt</item>
+    </plurals>
+    <string name="active_first">Ersten Satz eingeben</string>
+    <plurals name="active_copy_all">
+        <item quantity="one">%1$d Satz übernehmen</item>
+        <item quantity="other">%1$d Sätze übernehmen</item>
+    </plurals>
+    <string name="active_new_set">+ Satz</string>
+    <string name="active_remove">Übung entfernen</string>
+    <string name="active_previous">Zuletzt</string>
+    <string name="active_number">Nr.</string>
+    <string name="active_weight">kg</string>
+    <string name="active_reps">Wdh.</string>
+    <string name="active_copy">%1$s vom letzten Training übernehmen</string>
+    <string name="active_done">Satz abhaken</string>
+    <string name="active_undo">Satz wieder öffnen</string>
+    <string name="active_error">Satz konnte nicht gespeichert werden.</string>
+    <string name="active_invalid">Eingabe prüfen</string>
+    <string name="active_delete">Satz löschen</string>
+    <string name="active_hint">Tippe auf „Zuletzt“, um die Werte zu übernehmen.</string>
+    <style name="SetColumn">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="SetInput">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:layout_marginStart">2dp</item>
+        <item name="android:layout_marginEnd">2dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:padding">2dp</item>
+        <item name="android:background">@drawable/bg_set_input</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:selectAllOnFocus">true</item>
+        <item name="android:saveEnabled">false</item>
+    </style>
+</resources>

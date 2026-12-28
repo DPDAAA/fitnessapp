@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fitnessapp.adapter.PresetExerciseAdapter;
 import com.example.fitnessapp.model.PresetExercise;
+import com.example.fitnessapp.ui.ExerciseEditorDialog;
 import com.example.fitnessapp.model.WorkoutPreset;
 import com.example.fitnessapp.storage.WorkoutRepository;
 
@@ -71,6 +72,8 @@ public class PresetDetailActivity extends AppCompatActivity {
         recycler = findViewById(R.id.recycler_preset_exercises);
         recycler.setLayoutManager(new LinearLayoutManager(this));
 
+        getSupportFragmentManager().setFragmentResultListener(ExerciseEditorDialog.RESULT_KEY, this,
+                (key, result) -> loadExercises());
         loadPresetInfo();
         loadExercises();
 
@@ -115,9 +118,18 @@ public class PresetDetailActivity extends AppCompatActivity {
 
     private void loadExercises() {
         List<PresetExercise> exercises = repo.getExercisesForPreset(presetId);
-        adapter = new PresetExerciseAdapter(exercises, (pe, position) -> {
-            repo.deletePresetExercise(pe.getId());
-            adapter.removeExercise(position);
+        adapter = new PresetExerciseAdapter(exercises, new PresetExerciseAdapter.OnItemInteractionListener() {
+            @Override
+            public void onEditClick(PresetExercise pe) {
+                ExerciseEditorDialog.newInstance(pe.getExerciseId(), pe.getName(), pe.getMuscleGroup())
+                        .show(getSupportFragmentManager(), "exercise_editor");
+            }
+
+            @Override
+            public void onDeleteClick(PresetExercise pe, int position) {
+                repo.deletePresetExercise(pe.getId());
+                adapter.removeExercise(position);
+            }
         });
         recycler.setAdapter(adapter);
     }

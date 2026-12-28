@@ -1,6 +1,7 @@
 package com.example.fitnessapp.model;
 
 public class SessionSummary {
+    private final String presetName;
     private long sessionId;
     private String startTime;
     private String endTime;
@@ -8,7 +9,8 @@ public class SessionSummary {
     private int completedSets;
     private double totalVolume;
 
-    public SessionSummary(long sessionId, String startTime, String endTime, int exerciseCount, int completedSets, double totalVolume) {
+    public SessionSummary(long sessionId, String startTime, String endTime, int exerciseCount, int completedSets, double totalVolume, String presetName) {
+        this.presetName = presetName;
         this.sessionId = sessionId;
         this.startTime = startTime;
         this.endTime = endTime;
@@ -17,6 +19,7 @@ public class SessionSummary {
         this.totalVolume = totalVolume;
     }
 
+    public String getPresetName() { return presetName; }
     public long getSessionId() { return sessionId; }
     public String getStartTime() { return startTime; }
     public String getEndTime() { return endTime; }

@@ -15,22 +15,25 @@
         android:textColor="@color/text_primary"
         android:layout_marginBottom="16dp"/>
 
-    <include layout="@layout/layout_stats_chart" />
+    <TextView  android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/stats_week_basis" android:textColor="@color/text_secondary" android:layout_marginBottom="12dp" />
 
     <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Wochenvergleich (Letzte 7 KWs)"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:textColor="@color/text_primary"
-        android:layout_marginBottom="8dp"/>
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recycler_volume_weeks"
+        android:id="@+id/volume_status"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:paddingBottom="80dp" />
+        android:layout_height="wrap_content"
+        android:text="@string/stats_loading"
+        android:textColor="@color/text_secondary" />
 
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/volume_weeks"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="32dp" />
+    </ScrollView>
 </LinearLayout>

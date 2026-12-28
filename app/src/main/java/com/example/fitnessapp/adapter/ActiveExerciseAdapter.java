@@ -19,7 +19,11 @@ import com.example.fitnessapp.R;
 import com.example.fitnessapp.model.SessionExercise;
 import com.example.fitnessapp.model.WorkoutSet;
 import com.example.fitnessapp.storage.WorkoutRepository;
-import com.example.fitnessapp.util.SettingsManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.Toast;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.ViewCompat;
+import java.math.BigDecimal;
 import com.google.android.material.card.MaterialCardView;
 import java.util.List;
 
@@ -27,19 +31,13 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
 
     private List<SessionExercise> exercises;
     private WorkoutRepository repo;
-    private SettingsManager settingsManager;
-    private OnInteractionListener listener;
-
-    public interface OnInteractionListener {
-        void onExerciseDeleted(int position);
-        void onSetCompleted(); // To trigger auto-timer
-    }
-
-    public ActiveExerciseAdapter(List<SessionExercise> exercises, WorkoutRepository repo, SettingsManager settingsManager, OnInteractionListener listener) {
+    private final Runnable onProgress;
+    private java.util.function.Consumer<WorkoutSet> onNoteClick;
+    public ActiveExerciseAdapter(List<SessionExercise> exercises, WorkoutRepository repo, Runnable onProgress, java.util.function.Consumer<WorkoutSet> onNoteClick) {
         this.exercises = exercises;
         this.repo = repo;
-        this.settingsManager = settingsManager;
-        this.listener = listener;
+        this.onProgress = onProgress;
+        this.onNoteClick = onNoteClick;
     }
 
     public List<SessionExercise> getExercises() {
@@ -60,20 +58,8 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
         holder.tvMuscle.setText(exercise.getMuscleGroup());
         
         List<WorkoutSet> previousSets = repo.getPreviousSetsForExercise(exercise.getExerciseId(), exercise.getName());
-        if (previousSets.isEmpty()) {
-            holder.tvPrev.setText("Keine vorherigen Daten");
-        } else {
-            StringBuilder sb = new StringBuilder("Letztes Mal: ");
-            for (int i = 0; i < previousSets.size(); i++) {
-                WorkoutSet ps = previousSets.get(i);
-                String w = ps.getWeight() != null ? settingsManager.formatWeightDisplay(ps.getWeight()) : "-";
-                String r = ps.getReps() != null ? String.valueOf(ps.getReps()) : "-";
-                sb.append(w).append(" x ").append(r);
-                if (i < previousSets.size() - 1) sb.append(", ");
-            }
-            holder.tvPrev.setText(sb.toString());
-        }
-
+        View label = holder.itemView.findViewById(R.id.previous_label);
+        label.setOnClickListener(v -> Toast.makeText(v.getContext(), R.string.active_hint, Toast.LENGTH_SHORT).show());
         holder.btnDelete.setOnClickListener(v -> {
             new AlertDialog.Builder(v.getContext(), android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Übung löschen")
@@ -84,117 +70,222 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
                         repo.deleteSessionExercise(exercise.getId());
                         exercises.remove(pos);
                         notifyItemRemoved(pos);
-                        listener.onExerciseDeleted(pos);
+                        onProgress.run();
                     }
                 })
                 .setNegativeButton("Abbrechen", null)
                 .show();
         });
         
-        List<WorkoutSet> currentSets = repo.getSetsForSessionExercise(exercise.getId());
-        
-        // Clear container to avoid duplicates on recycle
+        List<WorkoutSet> sets = repo.getSetsForSessionExercise(exercise.getId());
+        // A blank first row should never create a database record just by scrolling.
+        if (sets.isEmpty()) sets.add(new WorkoutSet(exercise.getId(), 1, null, null, false));
         holder.setsContainer.removeAllViews();
-        
-        for (WorkoutSet set : currentSets) {
-            addSetView(holder.setsContainer, set, exercise.getId());
+        for (WorkoutSet set : sets) {
+            addRow(holder, set, previousSets);
         }
-        
+        holder.btnAddSet.setText(R.string.active_new_set);
+        if (sets.get(0).getId() == 0) {
+            int count = previousSets.size();
+            holder.btnAddSet.setText(count == 0 ? holder.itemView.getResources().getString(R.string.active_first)
+                    : holder.itemView.getResources().getQuantityString(R.plurals.active_copy_all, count, count));
+        }
         holder.btnAddSet.setOnClickListener(v -> {
-            int newSetNumber = holder.setsContainer.getChildCount() + 1;
-            WorkoutSet newSet = new WorkoutSet(exercise.getId(), newSetNumber, null, null, false);
-            long id = repo.insertWorkoutSet(newSet);
-            newSet.setId(id);
-            addSetView(holder.setsContainer, newSet, exercise.getId());
+            WorkoutSet last = sets.get(sets.size() - 1);
+            if (last.getId() == 0) {
+                if (!previousSets.isEmpty()) {
+                    if (!repo.copyPreviousSets(exercise.getId(), previousSets)) {
+                        Toast.makeText(v.getContext(), R.string.active_error, Toast.LENGTH_SHORT).show();
+                    }
+                    refreshExercise(exercise.getId());
+                    return;
+                }
+                EditText weight = holder.setsContainer.findViewById(R.id.edit_weight);
+                weight.requestFocus();
+                ViewCompat.getWindowInsetsController(weight).show(WindowInsetsCompat.Type.ime());
+                return;
+            }
+            WorkoutSet next = new WorkoutSet(exercise.getId(), sets.size() + 1, last.getReps(), last.getWeight(), false);
+            if (!save(next, v)) return;
+            sets.add(next);
+            addRow(holder, next, previousSets);
         });
     }
 
-    private void addSetView(LinearLayout container, WorkoutSet set, long sessionExerciseId) {
-        View view = LayoutInflater.from(container.getContext()).inflate(R.layout.item_active_set, container, false);
-        
-        TextView tvSetNum = view.findViewById(R.id.tv_set_number);
-        EditText editWeight = view.findViewById(R.id.edit_weight);
-        EditText editReps = view.findViewById(R.id.edit_reps);
-        MaterialCardView cardCheck = view.findViewById(R.id.card_check);
-        ImageView imgCheck = view.findViewById(R.id.img_check);
-        
-        tvSetNum.setText(String.valueOf(set.getSetNumber()));
-        
-        if (set.getWeight() != null) editWeight.setText(settingsManager.formatWeightInput(set.getWeight()));
-        if (set.getReps() != null) editReps.setText(String.valueOf(set.getReps()));
-        
-        editWeight.setHint(settingsManager.isUnitLb() ? "lb" : "kg");
-        
-        updateCheckUI(cardCheck, imgCheck, set.isCompleted());
-        
-        TextWatcher watcher = new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            @Override
-            public void afterTextChanged(Editable s) {
-                try {
-                    String wStr = editWeight.getText().toString().trim();
-                    String rStr = editReps.getText().toString().trim();
-                    set.setWeight(wStr.isEmpty() ? null : settingsManager.convertToKg(Double.parseDouble(wStr)));
-                    set.setReps(rStr.isEmpty() ? null : Integer.parseInt(rStr));
-                    repo.updateWorkoutSet(set);
-                } catch (Exception ignored) {}
+    public void refreshExercise(long exerciseId) {
+        for (int i = 0; i < exercises.size(); i++) {
+            if (exercises.get(i).getId() == exerciseId) {
+                notifyItemChanged(i);
+                return;
             }
-        };
-        
-        editWeight.addTextChangedListener(watcher);
-        editReps.addTextChangedListener(watcher);
-        
-        cardCheck.setOnClickListener(v -> {
-            boolean isNowCompleted = !set.isCompleted();
-            set.setCompleted(isNowCompleted);
-            updateCheckUI(cardCheck, imgCheck, isNowCompleted);
-            
-            // Force save current EditText values just in case
-            try {
-                String wStr = editWeight.getText().toString().trim();
-                String rStr = editReps.getText().toString().trim();
-                set.setWeight(wStr.isEmpty() ? null : settingsManager.convertToKg(Double.parseDouble(wStr)));
-                set.setReps(rStr.isEmpty() ? null : Integer.parseInt(rStr));
-            } catch (Exception ignored) {}
-            
-            repo.updateWorkoutSet(set);
-            
-            if (isNowCompleted) {
-                listener.onSetCompleted();
+        }
+    }
+
+    private boolean save(WorkoutSet set, View view) {
+        if (set.getId() == 0) {
+            long id = repo.insertWorkoutSet(set);
+            if (id > 0) {
+                set.setId(id);
+                return true;
+            }
+        } else if (repo.updateWorkoutSet(set) == 1) {
+            return true;
+        }
+        Toast.makeText(view.getContext(), R.string.active_error, Toast.LENGTH_SHORT).show();
+        return false;
+    }
+
+    private static String weightText(Double weight) {
+        return weight == null ? "" : BigDecimal.valueOf(weight).stripTrailingZeros().toPlainString().replace('.', ',');
+    }
+
+    private void addRow(ExerciseViewHolder holder, WorkoutSet set, List<WorkoutSet> previousSets) {
+        LinearLayout container = holder.setsContainer;
+        View row = LayoutInflater.from(container.getContext()).inflate(R.layout.item_active_set, container, false);
+        TextView number = row.findViewById(R.id.tv_set_number);
+        number.setText(String.valueOf(set.getSetNumber()));
+        EditText weight = row.findViewById(R.id.edit_weight);
+        EditText reps = row.findViewById(R.id.edit_reps);
+        MaterialCardView check = row.findViewById(R.id.card_check);
+        TextView previous = row.findViewById(R.id.set_previous);
+        ImageButton note = row.findViewById(R.id.btn_set_note);
+        note.setColorFilter(ContextCompat.getColor(row.getContext(),
+                set.getNote().isEmpty() ? R.color.text_secondary : R.color.active_accent));
+        note.setContentDescription(row.getContext().getString(
+                set.getNote().isEmpty() ? R.string.set_note_add : R.string.set_note_edit));
+        note.setOnClickListener(v -> {
+            if (set.getId() > 0 || save(set, row)) {
+                holder.btnAddSet.setText(R.string.active_new_set);
+                onNoteClick.accept(set);
             }
         });
-        
-        cardCheck.setOnLongClickListener(v -> {
-            new AlertDialog.Builder(v.getContext(), android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Satz löschen?")
-                .setPositiveButton("Ja", (d, w) -> {
-                    repo.deleteWorkoutSet(set.getId());
-                    container.removeView(view);
-                    // Update set numbers for remaining views
-                    for (int i = 0; i < container.getChildCount(); i++) {
-                        View child = container.getChildAt(i);
-                        TextView tv = child.findViewById(R.id.tv_set_number);
-                        int newNum = i + 1;
-                        tv.setText(String.valueOf(newNum));
-                        // Update in DB (though we don't have the object directly here, let's keep it simple)
-                        // Actually we need to update DB.
-                        // For simplicity in this non-perfect architecture, we can just reload the sets or update manually
-                    }
-                })
-                .setNegativeButton("Nein", null)
-                .show();
+
+        SetInput input = new SetInput(set, weight, reps, holder.btnAddSet);
+        input.display(set);
+        weight.addTextChangedListener(input);
+        reps.addTextChangedListener(input);
+        weight.setOnFocusChangeListener((v, focused) -> {
+            if (!focused && weight.getError() == null) input.formatWeight();
+        });
+        weight.setOnEditorActionListener((v, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_NEXT) return false;
+            reps.requestFocus();
             return true;
         });
-        
-        container.addView(view);
+
+        previous.setText("–");
+        int index = set.getSetNumber() - 1;
+        if (index >= 0 && index < previousSets.size()) {
+            WorkoutSet source = previousSets.get(index);
+            if (source.getWeight() != null || source.getReps() != null) {
+                String label = (source.getWeight() == null ? "–" : weightText(source.getWeight()))
+                        + " × " + (source.getReps() == null ? "–" : source.getReps());
+                previous.setText(label);
+                previous.setTextColor(ContextCompat.getColor(row.getContext(), R.color.active_accent));
+                previous.setContentDescription(row.getContext().getString(R.string.active_copy, label));
+                previous.setOnClickListener(v -> {
+                    if (set.isCompleted()) return;
+                    input.display(source);
+                    input.persist();
+                });
+            }
+        }
+
+        Runnable render = () -> {
+            boolean done = set.isCompleted();
+            weight.setActivated(done);
+            reps.setActivated(done);
+            check.setCardBackgroundColor(ContextCompat.getColor(row.getContext(),
+                    done ? R.color.active_done : R.color.black_surface_light));
+            check.setContentDescription(row.getContext().getString(done ? R.string.active_undo : R.string.active_done));
+            ImageView icon = row.findViewById(R.id.img_check);
+            icon.setColorFilter(ContextCompat.getColor(row.getContext(), done ? R.color.text_primary : R.color.text_muted));
+            previous.setEnabled(!done);
+            previous.setAlpha(done ? 0.65f : 1f);
+        };
+        render.run();
+        check.setOnClickListener(v -> {
+            set.setCompleted(!set.isCompleted());
+            if (!input.persist()) {
+                set.setCompleted(!set.isCompleted());
+                return;
+            }
+            input.display(set);
+            render.run();
+            onProgress.run();
+            if (weight.hasFocus() || reps.hasFocus()) {
+                row.clearFocus();
+                ViewCompat.getWindowInsetsController(v).hide(WindowInsetsCompat.Type.ime());
+            }
+        });
+        check.setOnLongClickListener(v -> {
+            if (set.getId() == 0) return true;
+            new AlertDialog.Builder(v.getContext(), android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle(R.string.active_delete)
+                    .setPositiveButton("Löschen", (dialog, which) -> {
+                        repo.deleteWorkoutSet(set.getId());
+                        refreshExercise(set.getSessionExerciseId());
+                        onProgress.run();
+                    })
+                    .setNegativeButton(android.R.string.cancel, null).show();
+            return true;
+        });
+        container.addView(row);
     }
-    
-    private void updateCheckUI(MaterialCardView card, ImageView img, boolean isCompleted) {
-        int colorBg = ContextCompat.getColor(card.getContext(), isCompleted ? R.color.dark_red : R.color.black_surface_light);
-        int colorTint = ContextCompat.getColor(card.getContext(), isCompleted ? R.color.text_primary : R.color.text_secondary);
-        card.setCardBackgroundColor(colorBg);
-        img.setColorFilter(colorTint);
+
+    private class SetInput implements TextWatcher {
+        private final WorkoutSet set;
+        private final EditText weight, reps;
+        private final Button addButton;
+        private boolean binding;
+
+        SetInput(WorkoutSet set, EditText weight, EditText reps, Button addButton) {
+            this.addButton = addButton;
+            this.set = set;
+            this.weight = weight;
+            this.reps = reps;
+        }
+
+        void formatWeight() {
+            binding = true;
+            weight.setText(weightText(set.getWeight()));
+            binding = false;
+        }
+
+        void display(WorkoutSet source) {
+            // Bind both fields before writing so a copied set is saved in one operation.
+            binding = true;
+            weight.setText(weightText(source.getWeight()));
+            reps.setText(source.getReps() == null ? "" : source.getReps().toString());
+            binding = false;
+        }
+
+        boolean persist() {
+            String kg = weight.getText().toString().replace(',', '.');
+            String count = reps.getText().toString();
+            EditText field = weight;
+            try {
+                Double value = kg.isEmpty() ? null : Double.valueOf(kg);
+                if (value != null && !Double.isFinite(value)) throw new NumberFormatException();
+                field = reps;
+                Integer repetitions = count.isEmpty() ? null : Integer.valueOf(count);
+                set.setWeight(value);
+                set.setReps(repetitions);
+                boolean firstEdit = set.getId() == 0;
+                if (!save(set, weight)) return false;
+                if (firstEdit) addButton.setText(R.string.active_new_set);
+                return true;
+            } catch (NumberFormatException e) {
+                field.setError(field.getContext().getString(R.string.active_invalid));
+                return false;
+            }
+        }
+
+        @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+        @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+        @Override public void afterTextChanged(Editable s) {
+            if (!binding) persist();
+        }
     }
 
     public void swap(int fromPosition, int toPosition) {
@@ -209,7 +300,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
     }
 
     static class ExerciseViewHolder extends RecyclerView.ViewHolder {
-        TextView tvName, tvMuscle, tvPrev;
+        TextView tvName, tvMuscle;
         ImageButton btnDelete;
         ImageView imgDrag;
         LinearLayout setsContainer;
@@ -219,7 +310,6 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
             super(itemView);
             tvName = itemView.findViewById(R.id.tv_exercise_name);
             tvMuscle = itemView.findViewById(R.id.tv_muscle_group);
-            tvPrev = itemView.findViewById(R.id.tv_previous_data);
             btnDelete = itemView.findViewById(R.id.btn_delete);
             imgDrag = itemView.findViewById(R.id.img_drag);
             setsContainer = itemView.findViewById(R.id.layout_sets_container);

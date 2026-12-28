@@ -1,0 +1,18 @@
+<resources>
+    <string-array name="muscle_groups">
+        <item>Brust</item><item>Rücken</item><item>Schulter</item>
+        <item>Bizeps</item><item>Trizeps</item><item>Beine</item>
+        <item>Waden</item><item>Bauch</item><item>Sonstige</item>
+    </string-array>
+    <string name="exercise_create">Neue Übung</string>
+    <string name="exercise_edit">Übung bearbeiten</string>
+    <string name="exercise_edit_scope">Gilt für alle Presets mit dieser Übung. Bereits gestartete Trainings bleiben unverändert.</string>
+    <string name="exercise_name_required">Name erforderlich</string>
+    <string name="exercise_save_failed">Übung konnte nicht gespeichert werden.</string>
+    <string name="exercise_search">Übung oder Muskelgruppe suchen</string>
+    <string name="exercise_pick">Übung auswählen</string>
+    <string name="exercise_no_match">Keine passende Übung gefunden.</string>
+    <string name="exercise_catalog_empty">Noch keine Übungen. Mit + legst du die erste an.</string>
+    <string name="exercise_other">Sonstige</string>
+    <string name="exercise_remove_preset">Übung aus Preset entfernen</string>
+</resources>

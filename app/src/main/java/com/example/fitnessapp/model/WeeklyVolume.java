@@ -5,6 +5,10 @@ public class WeeklyVolume {
     private double volume;
     private int workouts;
     private int sets;
+    private int volumeSets;
+
+    public int getVolumeSets() { return volumeSets; }
+    public void addVolumeSets(int count) { volumeSets += count; }
 
     public WeeklyVolume(String weekLabel, double volume, int workouts, int sets) {
         this.weekLabel = weekLabel;

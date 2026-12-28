@@ -1,16 +1,11 @@
 package com.example.fitnessapp.ui;
 
 import android.app.AlertDialog;
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
-import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -22,7 +17,6 @@ import com.example.fitnessapp.storage.WorkoutRepository;
 import com.example.fitnessapp.util.BackupManager;
 import com.example.fitnessapp.util.SettingsManager;
 import com.example.fitnessapp.util.TimeUtils;
-import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -31,7 +25,6 @@ public class SettingsFragment extends Fragment {
     
     private SettingsManager settingsManager;
     private WorkoutRepository repo;
-    private TextView tvDurationDesc;
     
     private final ActivityResultLauncher<String> createBackupLauncher = registerForActivityResult(
             new ActivityResultContracts.CreateDocument("application/zip"),
@@ -54,45 +47,9 @@ public class SettingsFragment extends Fragment {
         settingsManager = new SettingsManager(requireContext());
         repo = new WorkoutRepository(requireContext());
         
-        SwitchMaterial switchAutoTimer = view.findViewById(R.id.switch_auto_timer);
-        tvDurationDesc = view.findViewById(R.id.tv_timer_duration_desc);
-        MaterialButtonToggleGroup toggleUnit = view.findViewById(R.id.toggle_weight_unit);
-        SwitchMaterial switchVibrate = view.findViewById(R.id.switch_vibrate);
         SwitchMaterial switchScreenOn = view.findViewById(R.id.switch_screen_on);
         
-        // Initialize UI with current settings
-        switchAutoTimer.setChecked(settingsManager.isAutoTimerEnabled());
-        tvDurationDesc.setText("Aktuell: " + settingsManager.getTimerDurationSec() + " Sekunden");
-        
-        if (settingsManager.isUnitLb()) {
-            toggleUnit.check(R.id.btn_unit_lb);
-        } else {
-            toggleUnit.check(R.id.btn_unit_kg);
-        }
-        
-        switchVibrate.setChecked(settingsManager.isVibrateEnabled());
         switchScreenOn.setChecked(settingsManager.isKeepScreenOnEnabled());
-        
-        // Listeners
-        switchAutoTimer.setOnCheckedChangeListener((btn, isChecked) -> {
-            settingsManager.setAutoTimerEnabled(isChecked);
-        });
-        
-        view.findViewById(R.id.btn_change_duration).setOnClickListener(v -> showDurationDialog());
-        
-        toggleUnit.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (isChecked) {
-                if (checkedId == R.id.btn_unit_lb) {
-                    settingsManager.setWeightUnit("lb");
-                } else {
-                    settingsManager.setWeightUnit("kg");
-                }
-            }
-        });
-        
-        switchVibrate.setOnCheckedChangeListener((btn, isChecked) -> {
-            settingsManager.setVibrateEnabled(isChecked);
-        });
         
         switchScreenOn.setOnCheckedChangeListener((btn, isChecked) -> {
             settingsManager.setKeepScreenOnEnabled(isChecked);
@@ -201,30 +158,4 @@ public class SettingsFragment extends Fragment {
         }
     }
     
-    private void showDurationDialog() {
-        EditText input = new EditText(requireContext());
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setText(String.valueOf(settingsManager.getTimerDurationSec()));
-        input.setTextColor(getResources().getColor(R.color.text_primary, null));
-        
-        new AlertDialog.Builder(requireContext(), android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Pausendauer (in Sek)")
-            .setView(input)
-            .setPositiveButton("Speichern", (dialog, which) -> {
-                String valStr = input.getText().toString().trim();
-                try {
-                    int val = Integer.parseInt(valStr);
-                    if (val >= 15 && val <= 600) {
-                        settingsManager.setTimerDurationSec(val);
-                        tvDurationDesc.setText("Aktuell: " + val + " Sekunden");
-                    } else {
-                        Toast.makeText(getContext(), "Bitte Wert zwischen 15 und 600 wählen.", Toast.LENGTH_SHORT).show();
-                    }
-                } catch (NumberFormatException e) {
-                    Toast.makeText(getContext(), "Ungültige Eingabe.", Toast.LENGTH_SHORT).show();
-                }
-            })
-            .setNegativeButton("Abbrechen", null)
-            .show();
-    }
 }

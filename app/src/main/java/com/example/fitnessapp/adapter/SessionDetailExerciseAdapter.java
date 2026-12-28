@@ -48,6 +48,12 @@ public class SessionDetailExerciseAdapter extends RecyclerView.Adapter<SessionDe
             View setView = LayoutInflater.from(holder.setsContainer.getContext())
                     .inflate(R.layout.item_session_detail_set, holder.setsContainer, false);
             
+            View noteButton = setView.findViewById(R.id.btn_set_note);
+            noteButton.setVisibility(set.getNote().isEmpty() ? View.GONE : View.VISIBLE);
+            noteButton.setContentDescription(setView.getContext().getString(R.string.set_note_read));
+            noteButton.setOnClickListener(v -> new android.app.AlertDialog.Builder(v.getContext())
+                    .setTitle(R.string.set_note_title).setMessage(set.getNote())
+                    .setPositiveButton(android.R.string.ok, null).show());
             TextView tvNum = setView.findViewById(R.id.tv_set_number);
             TextView tvWeight = setView.findViewById(R.id.tv_weight);
             TextView tvReps = setView.findViewById(R.id.tv_reps);

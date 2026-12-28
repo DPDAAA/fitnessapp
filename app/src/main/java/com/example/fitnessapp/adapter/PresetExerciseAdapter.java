@@ -18,6 +18,7 @@ public class PresetExerciseAdapter extends RecyclerView.Adapter<PresetExerciseAd
     private OnItemInteractionListener listener;
 
     public interface OnItemInteractionListener {
+        void onEditClick(PresetExercise exercise);
         void onDeleteClick(PresetExercise exercise, int position);
     }
 
@@ -42,6 +43,7 @@ public class PresetExerciseAdapter extends RecyclerView.Adapter<PresetExerciseAd
         PresetExercise pe = exercises.get(position);
         holder.tvName.setText(pe.getName());
         holder.tvMuscle.setText(pe.getMuscleGroup());
+        holder.btnEdit.setOnClickListener(v -> listener.onEditClick(pe));
         holder.btnDelete.setOnClickListener(v -> {
             int currentPos = holder.getAdapterPosition();
             if (currentPos != RecyclerView.NO_POSITION) {
@@ -68,13 +70,14 @@ public class PresetExerciseAdapter extends RecyclerView.Adapter<PresetExerciseAd
 
     static class ViewHolder extends RecyclerView.ViewHolder {
         TextView tvName, tvMuscle;
-        ImageButton btnDelete;
+        ImageButton btnDelete, btnEdit;
         ImageView imgDrag;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
             tvName = itemView.findViewById(R.id.tv_exercise_name);
             tvMuscle = itemView.findViewById(R.id.tv_muscle_group);
+            btnEdit = itemView.findViewById(R.id.btn_edit_exercise);
             btnDelete = itemView.findViewById(R.id.btn_delete);
             imgDrag = itemView.findViewById(R.id.img_drag);
         }

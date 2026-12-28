@@ -5,6 +5,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.model.Exercise;
@@ -35,8 +36,10 @@ public class ExerciseListAdapter extends RecyclerView.Adapter<ExerciseListAdapte
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Exercise e = exercises.get(position);
         holder.tvName.setText(e.getName());
-        holder.tvMuscle.setText(e.getMuscleGroup());
-        holder.itemView.setOnClickListener(v -> listener.onExerciseClick(e));
+        boolean first = position == 0 || !e.getMuscleGroup().equals(exercises.get(position - 1).getMuscleGroup());
+        holder.tvMuscle.setVisibility(first ? View.VISIBLE : View.GONE);
+        if (first) holder.tvMuscle.setText(e.getMuscleGroup());
+        holder.tvName.setOnClickListener(v -> listener.onExerciseClick(e));
     }
 
     @Override
@@ -50,6 +53,7 @@ public class ExerciseListAdapter extends RecyclerView.Adapter<ExerciseListAdapte
             super(itemView);
             tvName = itemView.findViewById(R.id.tv_exercise_name);
             tvMuscle = itemView.findViewById(R.id.tv_muscle_group);
+            ViewCompat.setAccessibilityHeading(tvMuscle, true);
         }
     }
 }

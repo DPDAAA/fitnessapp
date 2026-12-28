@@ -11,9 +11,16 @@ import com.example.fitnessapp.ui.HomeFragment;
 import com.example.fitnessapp.ui.TrainingFragment;
 import com.example.fitnessapp.ui.StatsFragment;
 import com.example.fitnessapp.ui.SettingsFragment;
+import com.example.fitnessapp.util.WorkoutNotification;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class MainActivity extends AppCompatActivity {
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WorkoutNotification.refresh(this);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

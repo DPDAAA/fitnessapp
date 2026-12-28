@@ -4,23 +4,50 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/black_background"
+    android:focusableInTouchMode="true"
     android:padding="16dp">
 
     <TextView
         android:id="@+id/tv_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Übung auswählen"
+        android:text="@string/exercise_pick"
         android:textSize="24sp"
         android:textStyle="bold"
         android:textColor="@color/text_primary"
         android:layout_marginBottom="16dp"/>
 
+    <EditText
+        android:id="@+id/exercise_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/tv_title"
+        android:layout_marginBottom="8dp"
+        android:minHeight="48dp"
+        android:background="@drawable/bg_metric"
+        android:hint="@string/exercise_search"
+        android:imeOptions="actionDone"
+        android:inputType="text"
+        android:paddingHorizontal="14dp"
+        android:singleLine="true"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_secondary"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/tv_empty_exercises"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/exercise_search"
+        android:text="@string/exercise_catalog_empty"
+        android:textColor="@color/text_secondary"
+        android:visibility="gone" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_exercises"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_below="@id/tv_title"
+        android:layout_below="@id/exercise_search"
         android:clipToPadding="false"
         android:paddingBottom="80dp" />
 
@@ -31,6 +58,7 @@
         android:layout_alignParentBottom="true"
         android:layout_alignParentEnd="true"
         android:layout_margin="16dp"
+        android:contentDescription="@string/exercise_create"
         android:src="@drawable/ic_add"
         app:tint="@color/text_primary"
         app:backgroundTint="@color/dark_red" />

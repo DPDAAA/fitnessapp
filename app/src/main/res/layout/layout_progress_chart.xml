@@ -18,7 +18,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Ø Trainingsgewicht (letzte Einheiten)"
+            android:text="@string/stats_progress_basis"
             android:textSize="14sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"

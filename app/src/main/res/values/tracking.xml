@@ -1,0 +1,27 @@
+<resources>
+    <style name="WorkoutIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/dark_red</item>
+    </style>
+    <string name="home_overview">Übersicht</string>
+    <string name="home_no_workout">Noch kein Training abgeschlossen.</string>
+    <string name="home_load_error">Trainings konnten nicht geladen werden.</string>
+    <string name="home_row">%1$s   ·   %2$s</string>
+    <string name="home_last_counts">%1$s · %2$s</string>
+    <string name="stats_week_label">Volumen nach Wochen</string>
+    <string name="stats_details">Details</string>
+    <string name="set_note_add">Satznotiz hinzufügen</string>
+    <string name="set_note_edit">Satznotiz bearbeiten (Notiz vorhanden)</string>
+    <string name="set_note_read">Satznotiz anzeigen</string>
+    <string name="set_note_title">Notiz zu diesem Satz</string>
+    <string name="set_note_hint">Zum Beispiel: Griff geändert. Zum Entfernen Text leeren.</string>
+    <string name="set_note_save">Speichern</string>
+    <string name="set_note_error">Notiz konnte nicht gespeichert werden.</string>
+    <string-array name="stats_periods"><item>Letzte 7 Tage</item><item>Letzte 28 Tage</item><item>Letzte 90 Tage</item><item>Gesamter Verlauf</item></string-array>
+    <string name="stats_empty">In diesem Zeitraum gibt es noch kein abgeschlossenes Training.</string>
+    <string name="stats_loading">Statistik wird geladen …</string>
+    <string name="stats_error">Statistik konnte nicht geladen werden. Bitte erneut öffnen.</string>
+    <string name="stats_muscle_basis">Letzte 28 Tage · Anteil an abgeschlossenen Sätzen nach zugeordneter Muskelgruppe, keine Messung der Muskelbelastung.</string>
+    <string name="stats_no_sets">Noch keine abgeschlossenen Sätze in diesem Zeitraum.</string>
+    <string name="stats_week_basis">Gewicht × Wiederholungen, über alle Sätze summiert. Die Balken zeigen die letzten sieben Kalenderwochen.</string>
+    <string name="stats_progress_basis">Höchstes Gewicht je Training (letzte 10). Vergleiche auch Wiederholungen und Ausführung.</string>
+</resources>

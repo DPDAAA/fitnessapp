@@ -7,6 +7,15 @@ public class WorkoutSet {
     private Integer reps; // Nullable
     private Double weight; // Nullable
     private boolean isCompleted;
+    private String note = "";
+
+    public WorkoutSet(long id, long sessionExerciseId, int setNumber, Integer reps, Double weight, boolean completed, String note) {
+        this(id, sessionExerciseId, setNumber, reps, weight, completed);
+        setNote(note);
+    }
+
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note == null ? "" : note; }
 
     public WorkoutSet(long id, long sessionExerciseId, int setNumber, Integer reps, Double weight, boolean isCompleted) {
         this.id = id;

@@ -5,57 +5,57 @@
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingVertical="4dp"
-    android:paddingHorizontal="8dp">
+    android:paddingVertical="3dp">
 
     <TextView
         android:id="@+id/tv_set_number"
-        android:layout_width="24dp"
+        android:layout_width="26dp"
         android:layout_height="wrap_content"
-        android:text="1"
         android:textColor="@color/text_secondary"
         android:textSize="14sp"
         android:textStyle="bold"
         android:textAlignment="center" />
 
-    <!-- Gewicht -->
+    <TextView
+        android:id="@+id/set_previous"
+        style="@style/SetColumn"
+        android:layout_weight="1.25"
+        android:minHeight="48dp"
+        android:background="?attr/selectableItemBackground"
+        android:textSize="14sp" />
+
     <EditText
         android:id="@+id/edit_weight"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_weight="1"
-        android:layout_marginStart="8dp"
-        android:hint="kg"
-        android:textColorHint="@color/text_secondary"
-        android:textColor="@color/text_primary"
-        android:textSize="16sp"
-        android:textAlignment="center"
+        style="@style/SetInput"
         android:inputType="numberDecimal"
-        android:background="@drawable/bg_rounded_chip"
-        android:paddingHorizontal="4dp" />
+        android:digits="0123456789.,"
+        android:imeOptions="actionNext"
+        android:hint="@string/active_weight"
+        android:textColorHint="@color/text_secondary" />
 
-    <!-- Reps -->
     <EditText
         android:id="@+id/edit_reps"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_weight="1"
-        android:layout_marginStart="8dp"
-        android:hint="Reps"
-        android:textColorHint="@color/text_secondary"
-        android:textColor="@color/text_primary"
-        android:textSize="16sp"
-        android:textAlignment="center"
+        style="@style/SetInput"
         android:inputType="number"
-        android:background="@drawable/bg_rounded_chip"
-        android:paddingHorizontal="4dp" />
+        android:imeOptions="actionDone"
+        android:hint="@string/active_reps"
+        android:textColorHint="@color/text_secondary" />
+
+    <ImageButton
+        android:id="@+id/btn_set_note"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:src="@drawable/ic_edit"
+        android:contentDescription="@string/set_note_add"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        app:tint="@color/text_secondary" />
 
     <!-- Check Button -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/card_check"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:layout_marginStart="8dp"
+        android:contentDescription="@string/active_done"
         app:cardBackgroundColor="@color/black_surface_light"
         app:cardCornerRadius="8dp"
         app:strokeWidth="0dp">
@@ -65,6 +65,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:contentDescription="@null"
             android:src="@drawable/ic_check"
             app:tint="@color/text_secondary" />
 

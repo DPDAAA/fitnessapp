@@ -7,6 +7,7 @@
     android:background="@drawable/bg_rounded_chip">
 
     <TextView
+        android:id="@+id/tv_editor_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Neue Übung"
@@ -14,6 +15,15 @@
         android:textSize="20sp"
         android:textStyle="bold"
         android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:id="@+id/tv_edit_scope"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/exercise_edit_scope"
+        android:textColor="@color/text_secondary"
+        android:layout_marginBottom="16dp"
+        android:visibility="gone" />
 
     <EditText
         android:id="@+id/edit_name"

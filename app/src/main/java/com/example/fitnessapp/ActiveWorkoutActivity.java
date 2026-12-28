@@ -1,15 +1,16 @@
 package com.example.fitnessapp;
 
 import android.app.AlertDialog;
-import android.content.Context;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.View;
-import android.widget.ImageButton;
 import android.widget.TextView;
+import android.view.View;
+import com.example.fitnessapp.model.WorkoutPreset;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -19,23 +20,22 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 import android.view.WindowManager;
 
 import com.example.fitnessapp.adapter.ActiveExerciseAdapter;
 import com.example.fitnessapp.model.Session;
 import com.example.fitnessapp.model.SessionExercise;
-import com.example.fitnessapp.model.WorkoutSet;
 import com.example.fitnessapp.storage.WorkoutRepository;
 import com.example.fitnessapp.util.SettingsManager;
-import com.google.android.material.switchmaterial.SwitchMaterial;
+import com.example.fitnessapp.ui.SetNoteDialog;
+import com.example.fitnessapp.util.WorkoutNotification;
 
 import java.util.List;
 
@@ -46,6 +46,14 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
     private RecyclerView recycler;
     private ActiveExerciseAdapter adapter;
     private TextView tvDuration;
+
+    private SettingsManager settingsManager;
+
+    private final ActivityResultLauncher<String> notificationPermissionLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), granted -> {
+                WorkoutNotification.refresh(this);
+                if (!granted) Toast.makeText(this, R.string.workout_notification_denied, Toast.LENGTH_LONG).show();
+            });
 
     private Handler timerHandler = new Handler(Looper.getMainLooper());
 
@@ -65,27 +73,6 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
         }
     };
 
-    // Pause Timer (Bottom)
-    private SettingsManager settingsManager;
-    private TextView tvTimerDisplay;
-    private SwitchMaterial switchAutoStart;
-    private ImageButton btnTimerPlayPause;
-    private View cardTimer;
-    
-    private static final String PREF_TIMER_END = "timer_end_ms";
-    private static final String PREF_TIMER_PAUSED_REMAINING = "timer_paused_remaining_ms";
-    private static final String PREF_TIMER_IS_RUNNING = "timer_is_running";
-    
-    private long timerDurationMs;
-
-    private Runnable pauseTimerRunnable = new Runnable() {
-        @Override
-        public void run() {
-            updatePauseTimerUI();
-            timerHandler.postDelayed(this, 1000);
-        }
-    };
-    
     private final ActivityResultLauncher<Intent> selectExerciseLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
@@ -101,8 +88,10 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                         if (ex != null) {
                             int order = adapter != null ? adapter.getItemCount() : 0;
                             SessionExercise se = new SessionExercise(0, session.getId(), exerciseId, ex.getName(), ex.getMuscleGroup(), order);
-                            long id = repo.insertSessionExercise(se);
-                            loadExercises(); // reload
+                            if (repo.insertSessionExercise(se) > 0) {
+                                loadExercises();
+                                recycler.scrollToPosition(order);
+                            }
                         }
                     }
                 }
@@ -116,8 +105,10 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
         setContentView(R.layout.activity_active_workout);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            findViewById(R.id.btn_add_exercise).setVisibility(
+                    insets.isVisible(WindowInsetsCompat.Type.ime()) ? View.GONE : View.VISIBLE);
             return insets;
         });
 
@@ -125,35 +116,30 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
         session = repo.getActiveSession();
 
         if (session == null) {
+            WorkoutNotification.update(this, null);
             Toast.makeText(this, "Keine aktive Session gefunden", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
         
         settingsManager = new SettingsManager(this);
-        timerDurationMs = settingsManager.getTimerDurationMs();
 
         if (settingsManager.isKeepScreenOnEnabled()) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
 
+        WorkoutPreset preset = session.getPresetId() == null ? null : repo.getPresetById(session.getPresetId());
+        TextView title = findViewById(R.id.workout_name);
+        title.setText(preset == null ? getString(R.string.active_free) : preset.getName());
         tvDuration = findViewById(R.id.tv_workout_duration);
         recycler = findViewById(R.id.recycler_active_exercises);
         recycler.setLayoutManager(new LinearLayoutManager(this));
         
-        tvTimerDisplay = findViewById(R.id.tv_timer_display);
-        switchAutoStart = findViewById(R.id.switch_timer_autostart);
-        btnTimerPlayPause = findViewById(R.id.btn_timer_play_pause);
-        cardTimer = findViewById(R.id.card_timer);
-        
-        switchAutoStart.setChecked(settingsManager.isAutoTimerEnabled());
-        switchAutoStart.setOnCheckedChangeListener((btn, isChecked) -> {
-            settingsManager.setAutoTimerEnabled(isChecked);
-        });
-
-        setupTimerButtons();
+        getSupportFragmentManager().setFragmentResultListener(SetNoteDialog.RESULT_KEY, this,
+                (key, result) -> adapter.refreshExercise(result.getLong("exercise_id")));
         loadExercises();
         setupDragAndDrop();
+        requestNotificationPermission();
 
         findViewById(R.id.btn_add_exercise).setOnClickListener(v -> {
             Intent intent = new Intent(this, SelectExerciseActivity.class);
@@ -164,9 +150,12 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
             new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Training beenden?")
                 .setPositiveButton("Beenden", (d, w) -> {
-            repo.completeSession(session.getId(), String.valueOf(System.currentTimeMillis()));
-            getSharedPreferences("workout_timer", Context.MODE_PRIVATE).edit().clear().apply(); // clear timer local state
-            finish();
+            if (repo.completeSession(session.getId(), String.valueOf(System.currentTimeMillis())) == 1) {
+                WorkoutNotification.update(this, null);
+                finish();
+            } else {
+                Toast.makeText(this, R.string.workout_finish_failed, Toast.LENGTH_LONG).show();
+            }
         })
                 .setNegativeButton("Abbrechen", null)
                 .show();
@@ -182,17 +171,29 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
 
     private void loadExercises() {
         List<SessionExercise> list = repo.getExercisesForSession(session.getId());
-        adapter = new ActiveExerciseAdapter(list, repo, settingsManager, new ActiveExerciseAdapter.OnInteractionListener() {
-            @Override
-            public void onExerciseDeleted(int position) { }
-            @Override
-            public void onSetCompleted() {
-                if (switchAutoStart.isChecked()) {
-                    startPauseTimer();
-                }
-            }
-        });
+        adapter = new ActiveExerciseAdapter(list, repo, this::updateProgress, set ->
+                SetNoteDialog.newInstance(set).show(getSupportFragmentManager(), "set_note"));
         recycler.setAdapter(adapter);
+        updateProgress();
+    }
+
+    private void updateProgress() {
+        int count = repo.countCompletedSets(session.getId());
+        TextView progress = findViewById(R.id.workout_progress);
+        progress.setText(getResources().getQuantityString(R.plurals.active_sets, count, count));
+        findViewById(R.id.workout_empty).setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) return;
+        // Ask once in context; reopening a workout must not repeatedly prompt after a refusal.
+        android.content.SharedPreferences prefs = getSharedPreferences("notification_permission", MODE_PRIVATE);
+        if (!prefs.getBoolean("requested", false)) {
+            prefs.edit().putBoolean("requested", true).apply();
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
     }
 
     private void setupDragAndDrop() {
@@ -220,104 +221,22 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
         new ItemTouchHelper(callback).attachToRecyclerView(recycler);
     }
     
-    // --- Timer Logic ---
-    
-    private void setupTimerButtons() {
-        SharedPreferences localPrefs = getSharedPreferences("workout_timer", Context.MODE_PRIVATE);
-        findViewById(R.id.btn_timer_plus).setOnClickListener(v -> adjustTimer(30000));
-        findViewById(R.id.btn_timer_minus).setOnClickListener(v -> adjustTimer(-30000));
-        
-        findViewById(R.id.btn_timer_cancel).setOnClickListener(v -> {
-            localPrefs.edit().putBoolean(PREF_TIMER_IS_RUNNING, false)
-                       .putLong(PREF_TIMER_PAUSED_REMAINING, timerDurationMs).apply();
-            updatePauseTimerUI();
-        });
-        
-        btnTimerPlayPause.setOnClickListener(v -> {
-            boolean isRunning = localPrefs.getBoolean(PREF_TIMER_IS_RUNNING, false);
-            if (isRunning) {
-                long end = localPrefs.getLong(PREF_TIMER_END, 0);
-                long remaining = end - System.currentTimeMillis();
-                if (remaining < 0) remaining = 0;
-                localPrefs.edit().putBoolean(PREF_TIMER_IS_RUNNING, false)
-                           .putLong(PREF_TIMER_PAUSED_REMAINING, remaining).apply();
-            } else {
-                long remaining = localPrefs.getLong(PREF_TIMER_PAUSED_REMAINING, timerDurationMs);
-                localPrefs.edit().putBoolean(PREF_TIMER_IS_RUNNING, true)
-                           .putLong(PREF_TIMER_END, System.currentTimeMillis() + remaining).apply();
-            }
-            updatePauseTimerUI();
-        });
-    }
-    
-    private void startPauseTimer() {
-        SharedPreferences localPrefs = getSharedPreferences("workout_timer", Context.MODE_PRIVATE);
-        localPrefs.edit().putBoolean(PREF_TIMER_IS_RUNNING, true)
-                   .putLong(PREF_TIMER_END, System.currentTimeMillis() + timerDurationMs).apply();
-        updatePauseTimerUI();
-    }
-    
-    private void adjustTimer(long diffMs) {
-        SharedPreferences localPrefs = getSharedPreferences("workout_timer", Context.MODE_PRIVATE);
-        boolean isRunning = localPrefs.getBoolean(PREF_TIMER_IS_RUNNING, false);
-        if (isRunning) {
-            long end = localPrefs.getLong(PREF_TIMER_END, 0);
-            localPrefs.edit().putLong(PREF_TIMER_END, end + diffMs).apply();
-        } else {
-            long rem = localPrefs.getLong(PREF_TIMER_PAUSED_REMAINING, timerDurationMs) + diffMs;
-            if (rem < 0) rem = 0;
-            localPrefs.edit().putLong(PREF_TIMER_PAUSED_REMAINING, rem).apply();
-        }
-        updatePauseTimerUI();
-    }
-    
-    private void updatePauseTimerUI() {
-        SharedPreferences localPrefs = getSharedPreferences("workout_timer", Context.MODE_PRIVATE);
-        boolean isRunning = localPrefs.getBoolean(PREF_TIMER_IS_RUNNING, false);
-        long remaining = 0;
-        
-        if (isRunning) {
-            long end = localPrefs.getLong(PREF_TIMER_END, 0);
-            remaining = end - System.currentTimeMillis();
-            if (remaining <= 0) {
-                remaining = 0;
-                localPrefs.edit().putBoolean(PREF_TIMER_IS_RUNNING, false)
-                           .putLong(PREF_TIMER_PAUSED_REMAINING, timerDurationMs).apply();
-                isRunning = false;
-                triggerTimerVibration();
-            }
-        } else {
-            remaining = localPrefs.getLong(PREF_TIMER_PAUSED_REMAINING, timerDurationMs);
-        }
-        
-        int mins = (int) (remaining / 60000);
-        int secs = (int) ((remaining % 60000) / 1000);
-        tvTimerDisplay.setText(String.format("%02d:%02d", mins, secs));
-        
-        btnTimerPlayPause.setImageResource(isRunning ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
-    }
-    
-    private void triggerTimerVibration() {
-        if (settingsManager.isVibrateEnabled()) {
-            Vibrator vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (vibrator != null && vibrator.hasVibrator()) {
-                vibrator.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE));
-            }
-        }
-    }
-
     @Override
     protected void onResume() {
         super.onResume();
+        session = repo.getActiveSession();
+        WorkoutNotification.update(this, session);
+        if (session == null) {
+            finish();
+            return;
+        }
         timerHandler.post(durationRunnable);
-        timerHandler.post(pauseTimerRunnable);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         timerHandler.removeCallbacks(durationRunnable);
-        timerHandler.removeCallbacks(pauseTimerRunnable);
     }
 
     @Override

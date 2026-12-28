@@ -8,7 +8,7 @@ import android.util.Log;
 public class WorkoutDbHelper extends SQLiteOpenHelper {
 
     public static final String DATABASE_NAME = "fitness_tracker.db";
-    public static final int DATABASE_VERSION = 3; // Migration to v3
+    public static final int DATABASE_VERSION = 4; // Satznotizen
 
     // === Table: exercise ===
     public static final String TABLE_EXERCISE = "exercise";
@@ -53,6 +53,7 @@ public class WorkoutDbHelper extends SQLiteOpenHelper {
     public static final String COL_SET_NUMBER = "set_number";
     public static final String COL_SET_REPS = "reps"; // Nullable
     public static final String COL_SET_WEIGHT = "weight"; // Nullable
+    public static final String COL_SET_NOTE = "note";
     public static final String COL_SET_COMPLETED = "is_completed"; // Default 0
 
     public WorkoutDbHelper(Context context) {
@@ -108,6 +109,7 @@ public class WorkoutDbHelper extends SQLiteOpenHelper {
                 + COL_SET_REPS + " INTEGER, "
                 + COL_SET_WEIGHT + " REAL, "
                 + COL_SET_COMPLETED + " INTEGER NOT NULL DEFAULT 0, "
+                + COL_SET_NOTE + " TEXT NOT NULL DEFAULT '', "
                 + "FOREIGN KEY(" + COL_SET_SESSION_EX_ID + ") REFERENCES " + TABLE_SESSION_EX + "(" + COL_SESSION_EX_ID + ") ON DELETE CASCADE);");
     }
 
@@ -163,6 +165,9 @@ public class WorkoutDbHelper extends SQLiteOpenHelper {
             } finally {
                 db.endTransaction();
             }
+        }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE exercise_set ADD COLUMN note TEXT NOT NULL DEFAULT ''");
         }
     }
 

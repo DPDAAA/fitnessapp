@@ -5,7 +5,7 @@ public class MuscleGroupStat {
     private int workouts;
     private int sets;
     private double volume;
-    private double volumePercentage;
+    private double setPercentage;
 
     public MuscleGroupStat(String muscleGroup, int workouts, int sets, double volume) {
         this.muscleGroup = muscleGroup;
@@ -18,6 +18,6 @@ public class MuscleGroupStat {
     public int getWorkouts() { return workouts; }
     public int getSets() { return sets; }
     public double getVolume() { return volume; }
-    public double getVolumePercentage() { return volumePercentage; }
-    public void setVolumePercentage(double volumePercentage) { this.volumePercentage = volumePercentage; }
+    public double getSetPercentage() { return setPercentage; }
+    public void setSetPercentage(double setPercentage) { this.setPercentage = setPercentage; }
 }

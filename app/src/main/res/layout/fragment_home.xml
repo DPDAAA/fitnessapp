@@ -12,7 +12,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Dashboard"
+            android:text="@string/home_overview"
             android:textSize="28sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
@@ -75,6 +75,8 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:id="@+id/last_card"
+            app:strokeWidth="0dp"
             app:cardBackgroundColor="@color/black_surface"
             app:cardCornerRadius="12dp"
             android:layout_marginBottom="24dp">
@@ -87,8 +89,16 @@
                     android:id="@+id/tv_last_workout_date"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Noch kein Training abgeschlossen"
+                    android:text=""
                     android:textColor="@color/text_secondary" />
+                <TextView
+                    android:id="@+id/last_preset"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/text_primary" />
                 <TextView
                     android:id="@+id/tv_last_workout_stats"
                     android:layout_width="wrap_content"
@@ -112,14 +122,16 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            app:strokeWidth="0dp"
             app:cardBackgroundColor="@color/black_surface"
             app:cardCornerRadius="12dp">
-            <TextView
+            <LinearLayout
+                android:id="@+id/week_rows"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Statistiken folgen in einer späteren Phase."
-                android:textColor="@color/text_secondary"
-                android:padding="16dp" />
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp" />
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 </ScrollView>

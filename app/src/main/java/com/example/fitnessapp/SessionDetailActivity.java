@@ -71,7 +71,7 @@ public class SessionDetailActivity extends AppCompatActivity {
         tvStats.setText(
             summary.getExerciseCount() + " Übungen • " + 
             summary.getCompletedSets() + " Sätze • " + 
-            settingsManager.formatWeightDisplay(summary.getTotalVolume())
+            SettingsManager.formatVolume(summary.getTotalVolume())
         );
 
         RecyclerView recycler = findViewById(R.id.recycler_detail_exercises);

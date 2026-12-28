@@ -18,8 +18,9 @@
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
         app:menu="@menu/bottom_nav_menu"
-        app:itemIconTint="@color/text_secondary"
-        app:itemTextColor="@color/text_secondary"
+        app:itemActiveIndicatorStyle="@style/WorkoutIndicator"
+        app:itemIconTint="@color/nav_content"
+        app:itemTextColor="@color/nav_content"
         app:labelVisibilityMode="labeled"
         android:background="@color/black_surface" />
 </RelativeLayout>

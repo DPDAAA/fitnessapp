@@ -22,7 +22,6 @@ import java.util.List;
 public class StatsMuscleFragment extends Fragment {
 
     private WorkoutRepository repo;
-    private SettingsManager settingsManager;
     private RecyclerView recycler;
 
     @Nullable
@@ -30,7 +29,6 @@ public class StatsMuscleFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_stats_muscle, container, false);
         repo = new WorkoutRepository(requireContext());
-        settingsManager = new SettingsManager(requireContext());
         recycler = view.findViewById(R.id.recycler_muscle_stats);
         recycler.setLayoutManager(new LinearLayoutManager(getContext()));
         return view;
@@ -43,7 +41,8 @@ public class StatsMuscleFragment extends Fragment {
     }
 
     private void loadData() {
-        List<MuscleGroupStat> stats = repo.getMuscleGroupStats();
+        List<MuscleGroupStat> stats = repo.getMuscleGroupStats(System.currentTimeMillis() - 28 * 86400000L, System.currentTimeMillis());
+        requireView().findViewById(R.id.stats_muscle_empty).setVisibility(stats.isEmpty() ? View.VISIBLE : View.GONE);
         recycler.setAdapter(new MuscleAdapter(stats));
     }
 
@@ -66,10 +65,10 @@ public class StatsMuscleFragment extends Fragment {
             MuscleGroupStat stat = items.get(position);
             holder.tvName.setText(stat.getMuscleGroup());
             
-            holder.tvVolume.setText(settingsManager.formatWeightDisplay(stat.getVolume()));
+            holder.tvVolume.setText(SettingsManager.formatVolume(stat.getVolume()));
             
-            int percent = (int) Math.round(stat.getVolumePercentage());
-            holder.tvPercentage.setText(percent + "%");
+            int percent = (int) Math.round(stat.getSetPercentage());
+            holder.tvPercentage.setText(percent + "% der Sätze");
             holder.progressBar.setProgress(percent);
             
             holder.tvStats.setText(stat.getWorkouts() + " Workouts • " + stat.getSets() + " Sätze");
@@ -93,5 +92,9 @@ public class StatsMuscleFragment extends Fragment {
                 progressBar = itemView.findViewById(R.id.progress_volume);
             }
         }
+    }
+    @Override public void onDestroyView() {
+        if (repo != null) repo.close();
+        super.onDestroyView();
     }
 }

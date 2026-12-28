@@ -11,7 +11,7 @@ import com.example.fitnessapp.util.TimeUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-public class WorkoutRepository {
+public class WorkoutRepository implements AutoCloseable {
 
     private WorkoutDbHelper dbHelper;
     private SQLiteDatabase db;
@@ -191,7 +191,7 @@ public class WorkoutRepository {
     // ================= SESSIONS =================
 
     public Session getLastCompletedSession() {
-        Cursor cursor = db.query(WorkoutDbHelper.TABLE_SESSION, null, WorkoutDbHelper.COL_SESSION_STATUS + " = ?", new String[]{String.valueOf(Session.STATUS_COMPLETED)}, null, null, WorkoutDbHelper.COL_SESSION_ID + " DESC", "1");
+        Cursor cursor = db.query(WorkoutDbHelper.TABLE_SESSION, null, WorkoutDbHelper.COL_SESSION_STATUS + " = ?", new String[]{String.valueOf(Session.STATUS_COMPLETED)}, null, null, "CAST(start_time AS INTEGER) DESC, id DESC", "1");
         Session session = null;
         if (cursor.moveToFirst()) {
             Long presetId = null;
@@ -271,103 +271,81 @@ public class WorkoutRepository {
     }
     
     public List<SessionSummary> getCompletedSessionsForTimeRange(long startMs, long endMs) {
+        return querySummaries("s.status=1 AND CAST(s.start_time AS INTEGER)>=? AND CAST(s.start_time AS INTEGER)<?",
+                new String[]{String.valueOf(startMs), String.valueOf(endMs)});
+    }
+
+    public SessionSummary getSessionSummaryById(long sessionId) {
+        List<SessionSummary> rows = querySummaries("s.id=?", new String[]{String.valueOf(sessionId)});
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    private List<SessionSummary> querySummaries(String filter, String[] args) {
         List<SessionSummary> list = new ArrayList<>();
         String query = "SELECT s." + WorkoutDbHelper.COL_SESSION_ID + ", s." + WorkoutDbHelper.COL_SESSION_START + ", s." + WorkoutDbHelper.COL_SESSION_END + ", " +
                 "COUNT(DISTINCT se." + WorkoutDbHelper.COL_SESSION_EX_ID + ") as exercise_count, " +
                 "SUM(CASE WHEN es." + WorkoutDbHelper.COL_SET_COMPLETED + " = 1 THEN 1 ELSE 0 END) as completed_sets, " +
-                "SUM(CASE WHEN es." + WorkoutDbHelper.COL_SET_COMPLETED + " = 1 AND es." + WorkoutDbHelper.COL_SET_WEIGHT + " IS NOT NULL AND es." + WorkoutDbHelper.COL_SET_REPS + " IS NOT NULL THEN (es." + WorkoutDbHelper.COL_SET_WEIGHT + " * es." + WorkoutDbHelper.COL_SET_REPS + ") ELSE 0 END) as total_volume " +
+                "SUM(CASE WHEN es." + WorkoutDbHelper.COL_SET_COMPLETED + " = 1 AND es." + WorkoutDbHelper.COL_SET_WEIGHT + " IS NOT NULL AND es." + WorkoutDbHelper.COL_SET_REPS + " IS NOT NULL THEN (es." + WorkoutDbHelper.COL_SET_WEIGHT + " * es." + WorkoutDbHelper.COL_SET_REPS + ") ELSE 0 END) as total_volume, p.name AS preset_name " +
                 "FROM " + WorkoutDbHelper.TABLE_SESSION + " s " +
+                "LEFT JOIN workout_preset p ON p.id=s.preset_id " +
                 "LEFT JOIN " + WorkoutDbHelper.TABLE_SESSION_EX + " se ON s." + WorkoutDbHelper.COL_SESSION_ID + " = se." + WorkoutDbHelper.COL_SESSION_EX_SESSION_ID + " " +
                 "LEFT JOIN " + WorkoutDbHelper.TABLE_SET + " es ON se." + WorkoutDbHelper.COL_SESSION_EX_ID + " = es." + WorkoutDbHelper.COL_SET_SESSION_EX_ID + " " +
-                "WHERE s." + WorkoutDbHelper.COL_SESSION_STATUS + " = " + Session.STATUS_COMPLETED + " " +
-                "AND CAST(s.start_time AS INTEGER) >= ? AND CAST(s.start_time AS INTEGER) < ? " +
-                "GROUP BY s." + WorkoutDbHelper.COL_SESSION_ID;
-        
-        Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(startMs), String.valueOf(endMs)});
-        while (cursor.moveToNext()) {
-            list.add(new SessionSummary(
-                    cursor.getLong(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_ID)),
-                    cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_START)),
-                    cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_END)),
-                    cursor.getInt(cursor.getColumnIndexOrThrow("exercise_count")),
-                    cursor.getInt(cursor.getColumnIndexOrThrow("completed_sets")),
-                    cursor.getDouble(cursor.getColumnIndexOrThrow("total_volume"))
-            ));
+                "WHERE " + filter + " GROUP BY s.id ORDER BY CAST(s.start_time AS INTEGER) DESC, s.id DESC";
+
+        try (Cursor cursor = db.rawQuery(query, args)) {
+            while (cursor.moveToNext()) {
+                list.add(new SessionSummary(
+                        cursor.getLong(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_ID)),
+                        cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_START)),
+                        cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_END)),
+                        cursor.getInt(cursor.getColumnIndexOrThrow("exercise_count")),
+                        cursor.getInt(cursor.getColumnIndexOrThrow("completed_sets")),
+                        cursor.getDouble(cursor.getColumnIndexOrThrow("total_volume")),
+                        cursor.getString(cursor.getColumnIndexOrThrow("preset_name"))
+                ));
+            }
         }
-        cursor.close();
         return list;
     }
 
-    public SessionSummary getSessionSummaryById(long sessionId) {
-        SessionSummary summary = null;
-        String query = "SELECT s." + WorkoutDbHelper.COL_SESSION_ID + ", s." + WorkoutDbHelper.COL_SESSION_START + ", s." + WorkoutDbHelper.COL_SESSION_END + ", " +
-                "COUNT(DISTINCT se." + WorkoutDbHelper.COL_SESSION_EX_ID + ") as exercise_count, " +
-                "SUM(CASE WHEN es." + WorkoutDbHelper.COL_SET_COMPLETED + " = 1 THEN 1 ELSE 0 END) as completed_sets, " +
-                "SUM(CASE WHEN es." + WorkoutDbHelper.COL_SET_COMPLETED + " = 1 AND es." + WorkoutDbHelper.COL_SET_WEIGHT + " IS NOT NULL AND es." + WorkoutDbHelper.COL_SET_REPS + " IS NOT NULL THEN (es." + WorkoutDbHelper.COL_SET_WEIGHT + " * es." + WorkoutDbHelper.COL_SET_REPS + ") ELSE 0 END) as total_volume " +
-                "FROM " + WorkoutDbHelper.TABLE_SESSION + " s " +
-                "LEFT JOIN " + WorkoutDbHelper.TABLE_SESSION_EX + " se ON s." + WorkoutDbHelper.COL_SESSION_ID + " = se." + WorkoutDbHelper.COL_SESSION_EX_SESSION_ID + " " +
-                "LEFT JOIN " + WorkoutDbHelper.TABLE_SET + " es ON se." + WorkoutDbHelper.COL_SESSION_EX_ID + " = es." + WorkoutDbHelper.COL_SET_SESSION_EX_ID + " " +
-                "WHERE s." + WorkoutDbHelper.COL_SESSION_ID + " = ? " +
-                "GROUP BY s." + WorkoutDbHelper.COL_SESSION_ID;
-        
-        Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(sessionId)});
-        if (cursor.moveToFirst()) {
-            summary = new SessionSummary(
-                    cursor.getLong(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_ID)),
-                    cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_START)),
-                    cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_END)),
-                    cursor.getInt(cursor.getColumnIndexOrThrow("exercise_count")),
-                    cursor.getInt(cursor.getColumnIndexOrThrow("completed_sets")),
-                    cursor.getDouble(cursor.getColumnIndexOrThrow("total_volume"))
-            );
+    public PeriodStats getPeriodStats(long startMs, long endMs) {
+        PeriodStats result = new PeriodStats();
+        String[] bounds = {String.valueOf(startMs), String.valueOf(endMs)};
+        // Aggregate sessions separately so joining their sets cannot multiply durations.
+        // NULL excludes implausible durations from both SUM and COUNT, keeping the workout.
+        try (Cursor c = db.rawQuery("SELECT COUNT(*), SUM(valid_ms), COUNT(valid_ms) FROM (" +
+                "SELECT CASE WHEN elapsed BETWEEN 1 AND 9000000 THEN elapsed END AS valid_ms FROM (" +
+                "SELECT CAST(end_time AS INTEGER) - CAST(start_time AS INTEGER) AS elapsed " +
+                "FROM workout_session WHERE status=1 AND CAST(start_time AS INTEGER)>=? AND CAST(start_time AS INTEGER)<?))", bounds)) {
+            if (c.moveToFirst()) {
+                result.workouts = c.getInt(0);
+                result.durationMs = c.getLong(1);
+                result.timedWorkouts = c.getInt(2);
+            }
         }
-        cursor.close();
-        return summary;
+        try (Cursor c = db.rawQuery("SELECT COUNT(*), SUM(CASE WHEN es.reps>0 THEN es.reps ELSE 0 END), " +
+                "SUM(CASE WHEN es.weight>=0 AND es.reps>0 THEN es.weight*es.reps ELSE 0 END), " +
+                "SUM(CASE WHEN es.weight>=0 AND es.reps>0 THEN 1 ELSE 0 END) " +
+                "FROM exercise_set es JOIN session_exercise se ON se.id=es.session_exercise_id " +
+                "JOIN workout_session s ON s.id=se.session_id WHERE s.status=1 AND es.is_completed=1 " +
+                "AND CAST(s.start_time AS INTEGER)>=? AND CAST(s.start_time AS INTEGER)<?", bounds)) {
+            if (c.moveToFirst()) {
+                result.sets = c.getInt(0);
+                result.reps = c.getInt(1);
+                result.volume = c.getDouble(2);
+                result.volumeSets = c.getInt(3);
+            }
+        }
+        return result;
     }
 
     public StatsOverview getAdvancedStatsOverview(long startOf7DaysMs, long startOfCurrentWeekMs) {
-        String q1 = "SELECT " +
-                "COUNT(DISTINCT s.id) as total_workouts, " +
-                "SUM(CASE WHEN CAST(s.start_time AS INTEGER) >= ? THEN 1 ELSE 0 END) as workouts_7d, " +
-                "SUM(CASE WHEN s.end_time IS NOT NULL AND s.end_time != '' THEN CAST(s.end_time AS INTEGER) - CAST(s.start_time AS INTEGER) ELSE 0 END) as total_duration " +
-                "FROM workout_session s WHERE s.status = " + Session.STATUS_COMPLETED;
-                
-        Cursor c1 = db.rawQuery(q1, new String[]{String.valueOf(startOf7DaysMs)});
-        int totalWorkouts = 0;
-        int workouts7d = 0;
-        long totalDurationMs = 0;
-        if (c1.moveToFirst()) {
-            totalWorkouts = c1.getInt(0);
-            workouts7d = c1.getInt(1);
-            totalDurationMs = c1.getLong(2);
-        }
-        c1.close();
-        
-        String q2 = "SELECT " +
-                "SUM(CASE WHEN es.is_completed = 1 AND es.weight IS NOT NULL AND es.reps IS NOT NULL THEN (es.weight * es.reps) ELSE 0 END) as total_volume, " +
-                "SUM(CASE WHEN CAST(s.start_time AS INTEGER) >= ? AND es.is_completed = 1 AND es.weight IS NOT NULL AND es.reps IS NOT NULL THEN (es.weight * es.reps) ELSE 0 END) as current_week_volume, " +
-                "SUM(CASE WHEN es.is_completed = 1 THEN 1 ELSE 0 END) as total_sets " +
-                "FROM workout_session s " +
-                "LEFT JOIN session_exercise se ON s.id = se.session_id " +
-                "LEFT JOIN exercise_set es ON se.id = es.session_exercise_id " +
-                "WHERE s.status = " + Session.STATUS_COMPLETED;
-                
-        Cursor c2 = db.rawQuery(q2, new String[]{String.valueOf(startOfCurrentWeekMs)});
-        double totalVolume = 0;
-        double currentWeekVolume = 0;
-        int totalSets = 0;
-        if (c2.moveToFirst()) {
-            totalVolume = c2.getDouble(0);
-            currentWeekVolume = c2.getDouble(1);
-            totalSets = c2.getInt(2);
-        }
-        c2.close();
-        
-        double avgVolume = totalWorkouts > 0 ? totalVolume / totalWorkouts : 0;
-        double avgSets = totalWorkouts > 0 ? (double) totalSets / totalWorkouts : 0;
-        long avgDuration = totalWorkouts > 0 ? totalDurationMs / totalWorkouts : 0;
-        
-        return new StatsOverview(totalWorkouts, workouts7d, totalVolume, avgVolume, currentWeekVolume, avgSets, avgDuration);
+        PeriodStats all = getPeriodStats(0, Long.MAX_VALUE);
+        PeriodStats recent = getPeriodStats(startOf7DaysMs, Long.MAX_VALUE);
+        PeriodStats week = getPeriodStats(startOfCurrentWeekMs, Long.MAX_VALUE);
+        return new StatsOverview(all.workouts, recent.workouts, all.volume,
+                all.workouts == 0 ? 0 : all.volume / all.workouts, week.volume,
+                all.averageSets(), all.averageDurationMs());
     }
 
     public List<WeeklyVolume> getWeeklyVolumesAdvanced(long[] weekStartMs, String[] weekLabels) {
@@ -377,64 +355,71 @@ public class WorkoutRepository {
         }
 
         String query = "SELECT CAST(s.start_time AS INTEGER) as start_ms, " +
-                "SUM(CASE WHEN es.is_completed = 1 AND es.weight IS NOT NULL AND es.reps IS NOT NULL THEN (es.weight * es.reps) ELSE 0 END) as session_volume, " +
+                "SUM(CASE WHEN es.is_completed = 1 AND es.weight >= 0 AND es.reps > 0 THEN (es.weight * es.reps) ELSE 0 END) as session_volume, " +
+                "SUM(CASE WHEN es.is_completed = 1 AND es.weight >= 0 AND es.reps > 0 THEN 1 ELSE 0 END) AS volume_sets, " +
                 "SUM(CASE WHEN es.is_completed = 1 THEN 1 ELSE 0 END) as session_sets " +
                 "FROM workout_session s " +
                 "LEFT JOIN session_exercise se ON s.id = se.session_id " +
                 "LEFT JOIN exercise_set es ON se.id = es.session_exercise_id " +
                 "WHERE s.status = " + Session.STATUS_COMPLETED + " " +
-                "GROUP BY s.id";
+                "AND CAST(s.start_time AS INTEGER)>=? GROUP BY s.id";
                 
-        Cursor cursor = db.rawQuery(query, null);
-        while (cursor.moveToNext()) {
-            long startMs = cursor.getLong(cursor.getColumnIndexOrThrow("start_ms"));
-            double volume = cursor.getDouble(cursor.getColumnIndexOrThrow("session_volume"));
-            int sets = cursor.getInt(cursor.getColumnIndexOrThrow("session_sets"));
-            
-            for (int i = 0; i < weekStartMs.length; i++) {
-                long weekStart = weekStartMs[i];
-                long weekEnd = (i == weekStartMs.length - 1) ? Long.MAX_VALUE : weekStartMs[i + 1];
-                if (startMs >= weekStart && startMs < weekEnd) {
-                    WeeklyVolume wv = weeklyVolumes.get(i);
-                    wv.addVolume(volume);
-                    wv.addWorkout();
-                    wv.addSets(sets);
-                    break;
+        try (Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(weekStartMs[0])})) {
+            while (cursor.moveToNext()) {
+                long startMs = cursor.getLong(cursor.getColumnIndexOrThrow("start_ms"));
+                double volume = cursor.getDouble(cursor.getColumnIndexOrThrow("session_volume"));
+                int sets = cursor.getInt(cursor.getColumnIndexOrThrow("session_sets"));
+
+                for (int i = 0; i < weekStartMs.length; i++) {
+                    long weekStart = weekStartMs[i];
+                    long weekEnd = (i == weekStartMs.length - 1) ? System.currentTimeMillis() : weekStartMs[i + 1];
+                    if (startMs >= weekStart && startMs < weekEnd) {
+                        WeeklyVolume wv = weeklyVolumes.get(i);
+                        wv.addVolume(volume);
+                        wv.addWorkout();
+                        wv.addSets(sets);
+                        wv.addVolumeSets(cursor.getInt(cursor.getColumnIndexOrThrow("volume_sets")));
+                        break;
+                    }
                 }
             }
         }
-        cursor.close();
         return weeklyVolumes;
     }
 
     public List<MuscleGroupStat> getMuscleGroupStats() {
+        return getMuscleGroupStats(0, Long.MAX_VALUE);
+    }
+
+    public List<MuscleGroupStat> getMuscleGroupStats(long startMs, long endMs) {
         List<MuscleGroupStat> list = new ArrayList<>();
         String query = "SELECT se.muscle_group, " +
                        "COUNT(DISTINCT s.id) as workouts, " +
                        "SUM(CASE WHEN es.is_completed = 1 THEN 1 ELSE 0 END) as sets, " +
-                       "SUM(CASE WHEN es.is_completed = 1 AND es.weight IS NOT NULL AND es.reps IS NOT NULL THEN es.weight * es.reps ELSE 0 END) as volume " +
+                       "SUM(CASE WHEN es.is_completed = 1 AND es.weight >= 0 AND es.reps > 0 THEN es.weight * es.reps ELSE 0 END) as volume " +
                        "FROM workout_session s " +
                        "JOIN session_exercise se ON s.id = se.session_id " +
                        "LEFT JOIN exercise_set es ON se.id = es.session_exercise_id " +
                        "WHERE s.status = " + Session.STATUS_COMPLETED + " " +
+                       "AND es.is_completed = 1 AND CAST(s.start_time AS INTEGER)>=? AND CAST(s.start_time AS INTEGER)<? " +
                        "GROUP BY se.muscle_group " +
-                       "ORDER BY volume DESC";
-        Cursor c = db.rawQuery(query, null);
-        double totalGlobalVolume = 0;
+                       "ORDER BY sets DESC, se.muscle_group ASC";
+        Cursor c = db.rawQuery(query, new String[]{String.valueOf(startMs), String.valueOf(endMs)});
+        double totalSets = 0;
         while(c.moveToNext()) {
             String mg = c.getString(0);
             if(mg == null || mg.isEmpty()) mg = "Unbekannt";
             MuscleGroupStat stat = new MuscleGroupStat(mg, c.getInt(1), c.getInt(2), c.getDouble(3));
-            totalGlobalVolume += stat.getVolume();
+            totalSets += stat.getSets();
             list.add(stat);
         }
         c.close();
         
         for (MuscleGroupStat stat : list) {
-            if (totalGlobalVolume > 0) {
-                stat.setVolumePercentage((stat.getVolume() / totalGlobalVolume) * 100);
+            if (totalSets > 0) {
+                stat.setSetPercentage((stat.getSets() / totalSets) * 100);
             } else {
-                stat.setVolumePercentage(0);
+                stat.setSetPercentage(0);
             }
         }
         return list;
@@ -442,10 +427,10 @@ public class WorkoutRepository {
 
     public List<TrainedExercise> getTrainedExercisesAdvanced() {
         List<TrainedExercise> list = new ArrayList<>();
-        String q = "SELECT se.exercise_id, se.name FROM session_exercise se " +
-                   "JOIN workout_session s ON se.session_id = s.id " +
-                   "WHERE s.status = " + Session.STATUS_COMPLETED + " " +
-                   "GROUP BY se.exercise_id, se.name ORDER BY se.name COLLATE NOCASE ASC";
+        String q = "SELECT se.exercise_id, COALESCE(e.name,se.name) FROM session_exercise se " +
+                   "JOIN workout_session s ON se.session_id=s.id LEFT JOIN exercise e ON e.id=se.exercise_id " +
+                   "WHERE s.status=1 AND EXISTS (SELECT 1 FROM exercise_set es WHERE es.session_exercise_id=se.id AND es.is_completed=1) " +
+                   "GROUP BY se.exercise_id, COALESCE(e.name,se.name) ORDER BY COALESCE(e.name,se.name) COLLATE NOCASE ASC";
         Cursor c = db.rawQuery(q, null);
         while(c.moveToNext()) {
             Long id = c.isNull(0) ? null : c.getLong(0);
@@ -460,7 +445,7 @@ public class WorkoutRepository {
         
         String where = (exerciseId != null) ? 
             "(se.exercise_id = ? OR (se.exercise_id IS NULL AND se.name = ?))" : 
-            "se.name = ?";
+            "se.exercise_id IS NULL AND se.name = ?";
             
         String[] args = (exerciseId != null) ? 
             new String[]{String.valueOf(exerciseId), exerciseName} : 
@@ -499,7 +484,13 @@ public class WorkoutRepository {
             }
         }
         c.close();
-        return entries;
+        java.util.LinkedHashMap<Long, ExerciseProgressEntry> bySession = new java.util.LinkedHashMap<>();
+        for (ExerciseProgressEntry entry : entries) {
+            ExerciseProgressEntry existing = bySession.get(entry.getSessionId());
+            if (existing == null) bySession.put(entry.getSessionId(), entry);
+            else existing.getCompletedSets().addAll(entry.getCompletedSets());
+        }
+        return new ArrayList<>(bySession.values());
     }
 
     public long startSession(Long presetId, String startTime) {
@@ -604,7 +595,8 @@ public class WorkoutRepository {
                     cursor.getInt(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SET_NUMBER)),
                     reps,
                     weight,
-                    cursor.getInt(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SET_COMPLETED)) == 1
+                    cursor.getInt(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SET_COMPLETED)) == 1,
+                    cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SET_NOTE))
             ));
         }
         cursor.close();
@@ -668,16 +660,61 @@ public class WorkoutRepository {
 
     // ================= EXERCISE SETS =================
 
+    /** Seed an untouched exercise once. History notes and completion flags belong to the old workout. */
+    public boolean copyPreviousSets(long exerciseId, List<WorkoutSet> previous) {
+        db.beginTransaction();
+        try {
+            if (!getSetsForSessionExercise(exerciseId).isEmpty()) return false;
+            int number = 1;
+            for (WorkoutSet source : previous) {
+                WorkoutSet draft = new WorkoutSet(exerciseId, number++, source.getReps(), source.getWeight(), false);
+                if (insertWorkoutSet(draft) < 0) return false;
+            }
+            db.setTransactionSuccessful();
+            return true;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
     public void deleteWorkoutSet(long setId) {
-        db.delete(WorkoutDbHelper.TABLE_SET, WorkoutDbHelper.COL_SET_ID + " = ?", new String[]{String.valueOf(setId)});
+        db.beginTransaction();
+        try {
+            String[] args = {String.valueOf(setId)};
+            long exerciseId;
+            try (Cursor c = db.rawQuery("SELECT session_exercise_id FROM exercise_set WHERE id=?", args)) {
+                if (!c.moveToFirst()) return;
+                exerciseId = c.getLong(0);
+            }
+            db.delete(WorkoutDbHelper.TABLE_SET, "id=?", args);
+            int number = 1;
+            for (WorkoutSet remaining : getSetsForSessionExercise(exerciseId)) {
+                if (remaining.getSetNumber() != number) {
+                    db.execSQL("UPDATE exercise_set SET set_number=? WHERE id=?", new Object[]{number, remaining.getId()});
+                }
+                number++;
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public int countCompletedSets(long sessionId) {
+        try (Cursor cursor = db.rawQuery("SELECT COUNT(*) FROM exercise_set s " +
+                "JOIN session_exercise se ON se.id=s.session_exercise_id " +
+                "WHERE se.session_id=? AND s.is_completed=1", new String[]{String.valueOf(sessionId)})) {
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        }
     }
 
     public List<WorkoutSet> getPreviousSetsForExercise(Long exerciseId, String name) {
         List<WorkoutSet> list = new ArrayList<>();
         
         // Find the most recent completed session that contains this exercise
-        String subQuery = "SELECT MAX(sess.id) FROM " + WorkoutDbHelper.TABLE_SESSION + " sess " +
+        String subQuery = "SELECT sess.id FROM " + WorkoutDbHelper.TABLE_SESSION + " sess " +
                           "JOIN " + WorkoutDbHelper.TABLE_SESSION_EX + " se ON sess.id = se.session_id " +
+                          "JOIN exercise_set prior ON prior.session_exercise_id=se.id AND prior.is_completed=1 " +
                           "WHERE sess.status = " + Session.STATUS_COMPLETED + " AND ";
         
         String[] args;
@@ -689,14 +726,15 @@ public class WorkoutRepository {
             args = new String[]{name, name};
         }
 
+        subQuery += " ORDER BY CAST(sess.start_time AS INTEGER) DESC, sess.id DESC LIMIT 1";
         String query = "SELECT s.* FROM " + WorkoutDbHelper.TABLE_SET + " s " +
                        "JOIN " + WorkoutDbHelper.TABLE_SESSION_EX + " se ON s.session_exercise_id = se.id " +
                        "WHERE s.is_completed = 1 AND se.session_id = (" + subQuery + ") AND ";
         
         if (exerciseId != null) {
-            query += "se.exercise_id = ? ORDER BY s.set_number ASC";
+            query += "se.exercise_id = ? ORDER BY se.order_index, se.id, s.set_number, s.id";
         } else {
-            query += "se.name = ? ORDER BY s.set_number ASC";
+            query += "se.name = ? ORDER BY se.order_index, se.id, s.set_number, s.id";
         }
 
         Cursor cursor = db.rawQuery(query, args);
@@ -715,7 +753,8 @@ public class WorkoutRepository {
                     cursor.getInt(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SET_NUMBER)),
                     reps,
                     weight,
-                    cursor.getInt(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SET_COMPLETED)) == 1
+                    cursor.getInt(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SET_COMPLETED)) == 1,
+                    cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SET_NOTE))
             ));
         }
         cursor.close();
@@ -724,12 +763,19 @@ public class WorkoutRepository {
 
     public long insertWorkoutSet(WorkoutSet set) {
         ContentValues cv = new ContentValues();
+        cv.put(WorkoutDbHelper.COL_SET_NOTE, set.getNote());
         cv.put(WorkoutDbHelper.COL_SET_SESSION_EX_ID, set.getSessionExerciseId());
         cv.put(WorkoutDbHelper.COL_SET_NUMBER, set.getSetNumber());
         cv.put(WorkoutDbHelper.COL_SET_REPS, set.getReps());
         cv.put(WorkoutDbHelper.COL_SET_WEIGHT, set.getWeight());
         cv.put(WorkoutDbHelper.COL_SET_COMPLETED, set.isCompleted() ? 1 : 0);
         return db.insert(WorkoutDbHelper.TABLE_SET, null, cv);
+    }
+
+    public int updateWorkoutSetNote(long setId, String note) {
+        ContentValues cv = new ContentValues();
+        cv.put(WorkoutDbHelper.COL_SET_NOTE, note);
+        return db.update(WorkoutDbHelper.TABLE_SET, cv, "id = ?", new String[]{String.valueOf(setId)});
     }
 
     public int updateWorkoutSet(WorkoutSet set) {

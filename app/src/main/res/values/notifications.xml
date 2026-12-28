@@ -1,0 +1,8 @@
+<resources>
+    <string name="workout_notification_channel">Aktives Training</string>
+    <string name="workout_notification_channel_description">Zeigt an, dass dein Training noch läuft.</string>
+    <string name="workout_notification_title">Training läuft</string>
+    <string name="workout_notification_text">Tippen, um zum aktiven Training zurückzukehren.</string>
+    <string name="workout_notification_denied">Training läuft weiter. Für die Erinnerung kannst du Benachrichtigungen in den Android-App-Einstellungen aktivieren.</string>
+    <string name="workout_finish_failed">Training konnte nicht beendet werden. Bitte erneut versuchen.</string>
+</resources>

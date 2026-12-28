@@ -28,6 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_toEndOf="@id/img_drag"
+            android:layout_toStartOf="@id/btn_edit_exercise"
             android:text="Exercise Name"
             android:textColor="@color/text_primary"
             android:textSize="18sp"
@@ -39,15 +40,28 @@
             android:layout_height="wrap_content"
             android:layout_below="@id/tv_exercise_name"
             android:layout_toEndOf="@id/img_drag"
+            android:layout_toStartOf="@id/btn_edit_exercise"
             android:text="Muscle Group"
             android:textColor="@color/text_secondary"
             android:textSize="14sp"
             android:layout_marginTop="4dp" />
 
         <ImageButton
+            android:id="@+id/btn_edit_exercise"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_toStartOf="@id/btn_delete"
+            android:layout_centerVertical="true"
+            android:src="@android:drawable/ic_menu_edit"
+            android:contentDescription="@string/exercise_edit"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            app:tint="@color/text_secondary" />
+
+        <ImageButton
             android:id="@+id/btn_delete"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:contentDescription="@string/exercise_remove_preset"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
             android:src="@drawable/ic_delete"

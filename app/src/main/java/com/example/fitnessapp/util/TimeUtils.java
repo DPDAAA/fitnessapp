@@ -52,11 +52,11 @@ public class TimeUtils {
     }
     
     public static String formatDurationMs(long diff) {
-        if (diff <= 0) return "-";
+        if (diff <= 0) return "–";
         int hours = (int) (diff / (1000 * 60 * 60));
         int mins = (int) ((diff / (1000 * 60)) % 60);
-        if (hours > 0) return hours + "h " + mins + "m";
-        return mins + "m";
+        if (hours > 0) return hours + " h " + mins + " min";
+        return mins + " min";
     }
 
     public static long[] getLast7WeeksStartMs() {
@@ -83,7 +83,7 @@ public class TimeUtils {
 
     public static String[] getLast7WeeksLabels(long[] startMsArray) {
         String[] labels = new String[7];
-        java.util.Calendar cal = java.util.Calendar.getInstance();
+        java.util.Calendar cal = java.util.Calendar.getInstance(Locale.GERMANY);
         for (int i = 0; i < 7; i++) {
             cal.setTimeInMillis(startMsArray[i]);
             labels[i] = "KW" + cal.get(java.util.Calendar.WEEK_OF_YEAR);

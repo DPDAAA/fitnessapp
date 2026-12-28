@@ -12,28 +12,34 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.ActiveWorkoutActivity;
-import com.example.fitnessapp.storage.WorkoutRepository;
+import android.widget.LinearLayout;
+import com.example.fitnessapp.SessionDetailActivity;
 import com.example.fitnessapp.model.Session;
+import com.example.fitnessapp.model.SessionSummary;
+import com.example.fitnessapp.util.TimeUtils;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class HomeFragment extends Fragment {
     
-    private WorkoutRepository repo;
-    private View cardActive;
-    private Button btnStartNew;
-    private TextView tvLastDate, tvLastStats;
+    private WorkoutQuery query;
+
+    private static class Dashboard {
+        boolean active;
+        SessionSummary last;
+        List<SessionSummary> week;
+    }
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_home, container, false);
-        repo = new WorkoutRepository(requireContext());
-        
-        cardActive = view.findViewById(R.id.card_active_session);
-        btnStartNew = view.findViewById(R.id.btn_start_new);
-        tvLastDate = view.findViewById(R.id.tv_last_workout_date);
-        tvLastStats = view.findViewById(R.id.tv_last_workout_stats);
-
+        query = new WorkoutQuery();
+        Button btnStartNew = view.findViewById(R.id.btn_start_new);
+        btnStartNew.setVisibility(View.GONE);
         btnStartNew.setOnClickListener(v -> {
             if (getActivity() != null) {
                 BottomNavigationView nav = getActivity().findViewById(R.id.bottom_navigation);
@@ -51,28 +57,85 @@ public class HomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        refresh();
+        View view = requireView();
+        query.load(requireContext(), repo -> {
+            Dashboard data = new Dashboard();
+            data.active = repo.getActiveSession() != null;
+            data.week = repo.getCompletedSessionsForTimeRange(
+                    TimeUtils.getStartOfCurrentWeekMs(), System.currentTimeMillis() + 1);
+            if (data.week.isEmpty()) {
+                Session last = repo.getLastCompletedSession();
+                if (last != null) data.last = repo.getSessionSummaryById(last.getId());
+            } else {
+                data.last = data.week.get(0);
+            }
+            return data;
+        }, data -> render(view, data), () ->
+                ((TextView) view.findViewById(R.id.tv_last_workout_date)).setText(R.string.home_load_error));
     }
 
-    private void refresh() {
-        Session active = repo.getActiveSession();
-        if (active != null) {
-            cardActive.setVisibility(View.VISIBLE);
-            btnStartNew.setVisibility(View.GONE);
+    private void render(View view, Dashboard data) {
+        view.findViewById(R.id.card_active_session).setVisibility(data.active ? View.VISIBLE : View.GONE);
+        view.findViewById(R.id.btn_start_new).setVisibility(data.active ? View.GONE : View.VISIBLE);
+        SessionSummary last = data.last;
+        TextView date = view.findViewById(R.id.tv_last_workout_date);
+        TextView preset = view.findViewById(R.id.last_preset);
+        TextView stats = view.findViewById(R.id.tv_last_workout_stats);
+        View card = view.findViewById(R.id.last_card);
+        preset.setVisibility(last == null ? View.GONE : View.VISIBLE);
+        stats.setVisibility(last == null ? View.GONE : View.VISIBLE);
+        card.setOnClickListener(last == null ? null : v -> open(last));
+        card.setClickable(last != null);
+        if (last == null) {
+            date.setText(R.string.home_no_workout);
         } else {
-            cardActive.setVisibility(View.GONE);
-            btnStartNew.setVisibility(View.VISIBLE);
+            date.setText(dateOf(last, "EEEE, d. MMMM yyyy"));
+            preset.setText(nameOf(last));
+            stats.setText(getString(R.string.home_last_counts, count(last.getExerciseCount(), "Übung", "Übungen"),
+                    count(last.getCompletedSets(), "Satz", "Sätze")));
         }
 
-        Session last = repo.getLastCompletedSession();
-        if (last != null) {
-            tvLastDate.setText("Ende: " + last.getEndTime());
-            int exercises = repo.getExerciseCountForSession(last.getId());
-            int sets = repo.getSetCountForSession(last.getId());
-            tvLastStats.setText(exercises + " Übungen • " + sets + " Sätze");
-        } else {
-            tvLastDate.setText("Noch kein Training abgeschlossen.");
-            tvLastStats.setText("");
+        LinearLayout rows = view.findViewById(R.id.week_rows);
+        rows.removeAllViews();
+        TextView title = addRow(rows);
+        title.setText(data.week.isEmpty() ? "Diese Woche noch kein Training."
+                : count(data.week.size(), "Training", "Trainings") + " seit Montag");
+        title.setTextColor(requireContext().getColor(R.color.text_secondary));
+        for (SessionSummary session : data.week) {
+            TextView row = addRow(rows);
+            row.setText(getString(R.string.home_row, dateOf(session, "EE, dd.MM."), nameOf(session)));
+            row.setOnClickListener(v -> open(session));
         }
+    }
+
+    private TextView addRow(LinearLayout rows) {
+        TextView row = (TextView) getLayoutInflater().inflate(R.layout.item_home_workout, rows, false);
+        rows.addView(row);
+        return row;
+    }
+
+    private String count(int n, String one, String many) {
+        return n + " " + (n == 1 ? one : many);
+    }
+
+    private String nameOf(SessionSummary session) {
+        String name = session.getPresetName();
+        return name == null || name.trim().isEmpty() ? "Ohne Preset" : name;
+    }
+
+    private String dateOf(SessionSummary session, String pattern) {
+        long start = TimeUtils.parseTimeMs(session.getStartTime());
+        return start <= 0 ? "Datum unbekannt" :
+                new SimpleDateFormat(pattern, Locale.GERMANY).format(new Date(start));
+    }
+
+    private void open(SessionSummary session) {
+        startActivity(new Intent(requireContext(), SessionDetailActivity.class)
+                .putExtra("SESSION_ID", session.getSessionId()));
+    }
+
+    @Override public void onDestroyView() {
+        query.close();
+        super.onDestroyView();
     }
 }
