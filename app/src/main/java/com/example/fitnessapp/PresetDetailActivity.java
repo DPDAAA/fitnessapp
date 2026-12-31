@@ -84,8 +84,11 @@ public class PresetDetailActivity extends AppCompatActivity {
                     .setTitle("Preset löschen")
                     .setMessage("Möchtest du dieses Preset wirklich löschen? Historische Trainings bleiben erhalten.")
                     .setPositiveButton("Löschen", (d, w) -> {
-                        repo.deletePreset(presetId);
-                        finish();
+                        if (repo.deletePreset(presetId)) {
+                            finish();
+                        } else {
+                            Toast.makeText(this, "Preset konnte nicht gelöscht werden.", Toast.LENGTH_SHORT).show();
+                        }
                     })
                     .setNegativeButton("Abbrechen", null)
                     .show();
@@ -99,7 +102,8 @@ public class PresetDetailActivity extends AppCompatActivity {
         findViewById(R.id.btn_start_workout).setOnClickListener(v -> {
             long sessionId = repo.startSession(presetId, String.valueOf(System.currentTimeMillis()));
             if (sessionId == -1) {
-                Toast.makeText(this, "Es läuft bereits ein Training!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, repo.getActiveSession() != null
+                        ? "Es läuft bereits ein Training!" : "Training konnte nicht gestartet werden.", Toast.LENGTH_SHORT).show();
             } else {
                 startActivity(new Intent(this, ActiveWorkoutActivity.class));
                 finish();
@@ -150,13 +154,9 @@ public class PresetDetailActivity extends AppCompatActivity {
             @Override
             public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
                 super.clearView(recyclerView, viewHolder);
-                List<PresetExercise> list = adapter.getExercises();
-                for (int i = 0; i < list.size(); i++) {
-                    PresetExercise pe = list.get(i);
-                    if (pe.getOrderIndex() != i) {
-                        pe.setOrderIndex(i);
-                        repo.updatePresetExerciseOrder(pe.getId(), i);
-                    }
+                if (!repo.savePresetOrder(presetId, adapter.getExercises())) {
+                    Toast.makeText(PresetDetailActivity.this, "Reihenfolge konnte nicht gespeichert werden.", Toast.LENGTH_SHORT).show();
+                    loadExercises();
                 }
             }
         };

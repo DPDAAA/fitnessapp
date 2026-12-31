@@ -3,6 +3,8 @@ package com.example.fitnessapp.storage;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.database.SQLException;
+import android.util.Log;
 import android.database.sqlite.SQLiteDatabase;
 
 import com.example.fitnessapp.model.*;
@@ -10,6 +12,7 @@ import com.example.fitnessapp.util.TimeUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 public class WorkoutRepository implements AutoCloseable {
 
@@ -67,6 +70,23 @@ public class WorkoutRepository implements AutoCloseable {
         }
     }
 
+    /** A positive row ID or affected row count commits the entire operation. */
+    private long writeAtomically(LongSupplier operation) {
+        try {
+            db.beginTransaction();
+            try {
+                long result = operation.getAsLong();
+                if (result > 0) db.setTransactionSuccessful();
+                return result;
+            } finally {
+                db.endTransaction();
+            }
+        } catch (SQLException failure) {
+            Log.e("WorkoutRepository", "Database transaction failed", failure);
+            return -1;
+        }
+    }
+
     // ================= EXERCISE =================
 
     public long insertExercise(Exercise exercise) {
@@ -83,9 +103,12 @@ public class WorkoutRepository implements AutoCloseable {
         return db.update(WorkoutDbHelper.TABLE_EXERCISE, cv, WorkoutDbHelper.COL_EXERCISE_ID + " = ?", new String[]{String.valueOf(exercise.getId())});
     }
 
-    public void deleteExercise(long exerciseId) {
-        db.delete(WorkoutDbHelper.TABLE_PRESET_EX, WorkoutDbHelper.COL_PRESET_EX_EXERCISE_ID + " = ?", new String[]{String.valueOf(exerciseId)});
-        db.delete(WorkoutDbHelper.TABLE_EXERCISE, WorkoutDbHelper.COL_EXERCISE_ID + " = ?", new String[]{String.valueOf(exerciseId)});
+    public boolean deleteExercise(long exerciseId) {
+        String[] args = {String.valueOf(exerciseId)};
+        return writeAtomically(() -> {
+            db.delete(WorkoutDbHelper.TABLE_PRESET_EX, WorkoutDbHelper.COL_PRESET_EX_EXERCISE_ID + "=?", args);
+            return db.delete(WorkoutDbHelper.TABLE_EXERCISE, WorkoutDbHelper.COL_EXERCISE_ID + "=?", args);
+        }) == 1;
     }
 
     public List<Exercise> getAllExercises() {
@@ -104,9 +127,12 @@ public class WorkoutRepository implements AutoCloseable {
 
     // ================= PRESETS =================
 
-    public void deletePreset(long presetId) {
-        db.delete(WorkoutDbHelper.TABLE_PRESET_EX, WorkoutDbHelper.COL_PRESET_EX_PRESET_ID + " = ?", new String[]{String.valueOf(presetId)});
-        db.delete(WorkoutDbHelper.TABLE_PRESET, WorkoutDbHelper.COL_PRESET_ID + " = ?", new String[]{String.valueOf(presetId)});
+    public boolean deletePreset(long presetId) {
+        String[] args = {String.valueOf(presetId)};
+        return writeAtomically(() -> {
+            db.delete(WorkoutDbHelper.TABLE_PRESET_EX, WorkoutDbHelper.COL_PRESET_EX_PRESET_ID + "=?", args);
+            return db.delete(WorkoutDbHelper.TABLE_PRESET, WorkoutDbHelper.COL_PRESET_ID + "=?", args);
+        }) == 1;
     }
 
     public void updatePresetName(long presetId, String newName) {
@@ -119,10 +145,23 @@ public class WorkoutRepository implements AutoCloseable {
         db.delete(WorkoutDbHelper.TABLE_PRESET_EX, WorkoutDbHelper.COL_PRESET_EX_ID + " = ?", new String[]{String.valueOf(presetExerciseId)});
     }
 
-    public void updatePresetExerciseOrder(long presetExerciseId, int newOrder) {
-        ContentValues cv = new ContentValues();
-        cv.put(WorkoutDbHelper.COL_PRESET_EX_ORDER, newOrder);
-        db.update(WorkoutDbHelper.TABLE_PRESET_EX, cv, WorkoutDbHelper.COL_PRESET_EX_ID + " = ?", new String[]{String.valueOf(presetExerciseId)});
+    public boolean savePresetOrder(long presetId, List<PresetExercise> exercises) {
+        boolean saved = writeAtomically(() -> {
+            for (int i = 0; i < exercises.size(); i++) {
+                PresetExercise exercise = exercises.get(i);
+                if (exercise.getOrderIndex() == i) continue;
+                ContentValues values = new ContentValues();
+                values.put("order_index", i);
+                String[] args = {String.valueOf(exercise.getId()), String.valueOf(presetId)};
+                if (db.update(WorkoutDbHelper.TABLE_PRESET_EX, values,
+                        "id=? AND preset_id=?", args) != 1) return -1;
+            }
+            return 1;
+        }) == 1;
+        if (saved) {
+            for (int i = 0; i < exercises.size(); i++) exercises.get(i).setOrderIndex(i);
+        }
+        return saved;
     }
 
     public WorkoutPreset getPresetById(long presetId) {
@@ -494,8 +533,7 @@ public class WorkoutRepository implements AutoCloseable {
     }
 
     public long startSession(Long presetId, String startTime) {
-        db.beginTransaction();
-        try {
+        return writeAtomically(() -> {
             // Abort if an active session exists
             if (getActiveSession() != null) {
                 return -1;
@@ -505,7 +543,8 @@ public class WorkoutRepository implements AutoCloseable {
             cv.put(WorkoutDbHelper.COL_SESSION_PRESET_ID, presetId);
             cv.put(WorkoutDbHelper.COL_SESSION_START, startTime);
             cv.put(WorkoutDbHelper.COL_SESSION_STATUS, Session.STATUS_ACTIVE);
-            long sessionId = db.insert(WorkoutDbHelper.TABLE_SESSION, null, cv);
+            long sessionId = db.insertOrThrow(WorkoutDbHelper.TABLE_SESSION, null, cv);
+            if (sessionId <= 0) return -1;
 
             if (presetId != null) {
                 List<PresetExercise> presetExercises = getExercisesForPreset(presetId);
@@ -516,34 +555,46 @@ public class WorkoutRepository implements AutoCloseable {
                     secv.put(WorkoutDbHelper.COL_SESSION_EX_NAME, pe.getName());
                     secv.put(WorkoutDbHelper.COL_SESSION_EX_MUSCLE, pe.getMuscleGroup());
                     secv.put(WorkoutDbHelper.COL_SESSION_EX_ORDER, pe.getOrderIndex());
-                    db.insert(WorkoutDbHelper.TABLE_SESSION_EX, null, secv);
+                    if (db.insertOrThrow(WorkoutDbHelper.TABLE_SESSION_EX, null, secv) <= 0) return -1;
                 }
             }
-            db.setTransactionSuccessful();
             return sessionId;
-        } finally {
-            db.endTransaction();
-        }
+        });
     }
 
     public int completeSession(long sessionId, String endTime) {
         ContentValues cv = new ContentValues();
         cv.put(WorkoutDbHelper.COL_SESSION_END, endTime);
         cv.put(WorkoutDbHelper.COL_SESSION_STATUS, Session.STATUS_COMPLETED);
-        return db.update(WorkoutDbHelper.TABLE_SESSION, cv, WorkoutDbHelper.COL_SESSION_ID + " = ?", new String[]{String.valueOf(sessionId)});
+        return db.update(WorkoutDbHelper.TABLE_SESSION, cv, "id=? AND status=?",
+                new String[]{String.valueOf(sessionId), String.valueOf(Session.STATUS_ACTIVE)});
     }
 
     // ================= SESSION EXERCISES =================
 
-    public void deleteSessionExercise(long sessionExerciseId) {
-        db.delete(WorkoutDbHelper.TABLE_SET, WorkoutDbHelper.COL_SET_SESSION_EX_ID + " = ?", new String[]{String.valueOf(sessionExerciseId)});
-        db.delete(WorkoutDbHelper.TABLE_SESSION_EX, WorkoutDbHelper.COL_SESSION_EX_ID + " = ?", new String[]{String.valueOf(sessionExerciseId)});
+    public boolean deleteSessionExercise(long sessionExerciseId) {
+        // ON DELETE CASCADE removes the sets in the same statement.
+        return writeAtomically(() -> db.delete(WorkoutDbHelper.TABLE_SESSION_EX,
+                WorkoutDbHelper.COL_SESSION_EX_ID + "=?", new String[]{String.valueOf(sessionExerciseId)})) == 1;
     }
 
-    public void updateSessionExerciseOrder(long sessionExerciseId, int newOrder) {
-        ContentValues cv = new ContentValues();
-        cv.put(WorkoutDbHelper.COL_SESSION_EX_ORDER, newOrder);
-        db.update(WorkoutDbHelper.TABLE_SESSION_EX, cv, WorkoutDbHelper.COL_SESSION_EX_ID + " = ?", new String[]{String.valueOf(sessionExerciseId)});
+    public boolean saveSessionOrder(long sessionId, List<SessionExercise> exercises) {
+        boolean saved = writeAtomically(() -> {
+            for (int i = 0; i < exercises.size(); i++) {
+                SessionExercise exercise = exercises.get(i);
+                if (exercise.getOrderIndex() == i) continue;
+                ContentValues values = new ContentValues();
+                values.put("order_index", i);
+                String[] args = {String.valueOf(exercise.getId()), String.valueOf(sessionId)};
+                if (db.update(WorkoutDbHelper.TABLE_SESSION_EX, values,
+                        "id=? AND session_id=?", args) != 1) return -1;
+            }
+            return 1;
+        }) == 1;
+        if (saved) {
+            for (int i = 0; i < exercises.size(); i++) exercises.get(i).setOrderIndex(i);
+        }
+        return saved;
     }
 
     public long insertSessionExercise(SessionExercise se) {
@@ -662,42 +713,38 @@ public class WorkoutRepository implements AutoCloseable {
 
     /** Seed an untouched exercise once. History notes and completion flags belong to the old workout. */
     public boolean copyPreviousSets(long exerciseId, List<WorkoutSet> previous) {
-        db.beginTransaction();
-        try {
-            if (!getSetsForSessionExercise(exerciseId).isEmpty()) return false;
+        return writeAtomically(() -> {
+            if (!getSetsForSessionExercise(exerciseId).isEmpty()) return -1;
             int number = 1;
             for (WorkoutSet source : previous) {
                 WorkoutSet draft = new WorkoutSet(exerciseId, number++, source.getReps(), source.getWeight(), false);
-                if (insertWorkoutSet(draft) < 0) return false;
+                if (insertWorkoutSet(draft) < 0) return -1;
             }
-            db.setTransactionSuccessful();
-            return true;
-        } finally {
-            db.endTransaction();
-        }
+            return 1;
+        }) == 1;
     }
 
-    public void deleteWorkoutSet(long setId) {
-        db.beginTransaction();
-        try {
+    public boolean deleteWorkoutSet(long setId) {
+        return writeAtomically(() -> {
             String[] args = {String.valueOf(setId)};
             long exerciseId;
             try (Cursor c = db.rawQuery("SELECT session_exercise_id FROM exercise_set WHERE id=?", args)) {
-                if (!c.moveToFirst()) return;
+                if (!c.moveToFirst()) return -1;
                 exerciseId = c.getLong(0);
             }
-            db.delete(WorkoutDbHelper.TABLE_SET, "id=?", args);
+            if (db.delete(WorkoutDbHelper.TABLE_SET, "id=?", args) != 1) return -1;
             int number = 1;
             for (WorkoutSet remaining : getSetsForSessionExercise(exerciseId)) {
                 if (remaining.getSetNumber() != number) {
-                    db.execSQL("UPDATE exercise_set SET set_number=? WHERE id=?", new Object[]{number, remaining.getId()});
+                    ContentValues values = new ContentValues();
+                    values.put("set_number", number);
+                    if (db.update(WorkoutDbHelper.TABLE_SET, values, "id=?",
+                            new String[]{String.valueOf(remaining.getId())}) != 1) return -1;
                 }
                 number++;
             }
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
-        }
+            return 1;
+        }) == 1;
     }
 
     public int countCompletedSets(long sessionId) {
@@ -846,13 +893,13 @@ public class WorkoutRepository implements AutoCloseable {
     }
     
     public long insertPlanExercise(long dayId, String name, String muscle, int sets, int reps, double weight) {
-        Exercise exercise = new Exercise(name, muscle);
-        long exerciseId = insertExercise(exercise);
-        
-        PresetExercise pe = new PresetExercise(0, dayId, exerciseId, 0, name, muscle);
-        return insertPresetExercise(pe);
+        return writeAtomically(() -> {
+            long exerciseId = insertExercise(new Exercise(name, muscle));
+            if (exerciseId <= 0) return -1;
+            return insertPresetExercise(new PresetExercise(0, dayId, exerciseId, 0, name, muscle));
+        });
     }
-    
+
     public int deletePlanExercise(long exerciseId) {
         return db.delete(WorkoutDbHelper.TABLE_PRESET_EX, WorkoutDbHelper.COL_PRESET_EX_ID + " = ?", new String[]{String.valueOf(exerciseId)});
     }

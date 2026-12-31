@@ -208,13 +208,9 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
             @Override
             public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
                 super.clearView(recyclerView, viewHolder);
-                List<SessionExercise> list = adapter.getExercises();
-                for (int i = 0; i < list.size(); i++) {
-                    SessionExercise se = list.get(i);
-                    if (se.getOrderIndex() != i) {
-                        se.setOrderIndex(i);
-                        repo.updateSessionExerciseOrder(se.getId(), i);
-                    }
+                if (!repo.saveSessionOrder(session.getId(), adapter.getExercises())) {
+                    Toast.makeText(ActiveWorkoutActivity.this, "Reihenfolge konnte nicht gespeichert werden.", Toast.LENGTH_SHORT).show();
+                    loadExercises();
                 }
             }
         };

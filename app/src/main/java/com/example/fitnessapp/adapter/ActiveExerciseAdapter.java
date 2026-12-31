@@ -67,7 +67,10 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
                 .setPositiveButton("Löschen", (d, w) -> {
                     int pos = holder.getAdapterPosition();
                     if (pos != RecyclerView.NO_POSITION) {
-                        repo.deleteSessionExercise(exercise.getId());
+                        if (!repo.deleteSessionExercise(exercise.getId())) {
+                            Toast.makeText(v.getContext(), "Übung konnte nicht gelöscht werden.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
                         exercises.remove(pos);
                         notifyItemRemoved(pos);
                         onProgress.run();
@@ -223,7 +226,10 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
             new AlertDialog.Builder(v.getContext(), android.R.style.Theme_Material_Dialog_Alert)
                     .setTitle(R.string.active_delete)
                     .setPositiveButton("Löschen", (dialog, which) -> {
-                        repo.deleteWorkoutSet(set.getId());
+                        if (!repo.deleteWorkoutSet(set.getId())) {
+                            Toast.makeText(v.getContext(), "Satz konnte nicht gelöscht werden.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
                         refreshExercise(set.getSessionExerciseId());
                         onProgress.run();
                     })

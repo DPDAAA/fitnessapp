@@ -36,7 +36,8 @@ public class TrainingFragment extends Fragment {
         view.findViewById(R.id.btn_free_workout).setOnClickListener(v -> {
             long sessionId = repo.startSession(null, String.valueOf(System.currentTimeMillis()));
             if (sessionId == -1) {
-                Toast.makeText(getContext(), "Es läuft bereits ein Training!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), repo.getActiveSession() != null
+                        ? "Es läuft bereits ein Training!" : "Training konnte nicht gestartet werden.", Toast.LENGTH_SHORT).show();
             } else {
                 startActivity(new Intent(requireContext(), ActiveWorkoutActivity.class));
             }
