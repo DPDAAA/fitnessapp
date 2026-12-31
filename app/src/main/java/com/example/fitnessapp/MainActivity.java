@@ -7,6 +7,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import com.example.fitnessapp.ui.HomeFragment;
 import com.example.fitnessapp.ui.TrainingFragment;
 import com.example.fitnessapp.ui.StatsFragment;
@@ -38,6 +39,11 @@ public class MainActivity extends AppCompatActivity {
         });
 
         BottomNavigationView bottomNav = findViewById(R.id.bottom_navigation);
+        bottomNav.setOnItemReselectedListener(item -> {
+            if (item.getItemId() == R.id.nav_stats) {
+                getSupportFragmentManager().popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            }
+        });
         bottomNav.setOnItemSelectedListener(item -> {
             Fragment selectedFragment = null;
             int itemId = item.getItemId();
@@ -51,7 +57,10 @@ public class MainActivity extends AppCompatActivity {
                 selectedFragment = new SettingsFragment();
             }
             if (selectedFragment != null) {
-                getSupportFragmentManager().beginTransaction().replace(R.id.fragment_container, selectedFragment).commit();
+                FragmentManager manager = getSupportFragmentManager();
+                // Detail screens belong to the statistics tab only.
+                manager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+                manager.beginTransaction().replace(R.id.fragment_container, selectedFragment).commit();
             }
             return true;
         });

@@ -47,6 +47,10 @@ public class StatsHistoryFragment extends Fragment {
         
         currentDisplayMonth = Calendar.getInstance();
         currentDisplayMonth.set(Calendar.DAY_OF_MONTH, 1);
+        if (savedInstanceState != null) {
+            currentDisplayMonth.set(Calendar.YEAR, savedInstanceState.getInt("year", currentDisplayMonth.get(Calendar.YEAR)));
+            currentDisplayMonth.set(Calendar.MONTH, savedInstanceState.getInt("month", currentDisplayMonth.get(Calendar.MONTH)));
+        }
         currentDisplayMonth.set(Calendar.HOUR_OF_DAY, 0);
         currentDisplayMonth.set(Calendar.MINUTE, 0);
         currentDisplayMonth.set(Calendar.SECOND, 0);
@@ -63,6 +67,13 @@ public class StatsHistoryFragment extends Fragment {
         });
         
         return view;
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("year", currentDisplayMonth.get(Calendar.YEAR));
+        out.putInt("month", currentDisplayMonth.get(Calendar.MONTH));
     }
 
     @Override

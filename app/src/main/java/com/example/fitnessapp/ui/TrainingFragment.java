@@ -1,12 +1,10 @@
 package com.example.fitnessapp.ui;
 
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -43,7 +41,18 @@ public class TrainingFragment extends Fragment {
         recycler = view.findViewById(R.id.recycler_presets);
         recycler.setLayoutManager(new LinearLayoutManager(getContext()));
 
-        view.findViewById(R.id.fab_add_preset).setOnClickListener(v -> showCreatePresetDialog());
+        getChildFragmentManager().setFragmentResultListener(PresetNameDialog.RESULT, getViewLifecycleOwner(),
+                (key, result) -> {
+                    String name = result.getString("name");
+                    query.run(repo -> repo.insertPreset(new WorkoutPreset(name, String.valueOf(System.currentTimeMillis()))), id -> {
+                        if (id <= 0) { query.showError(); return; }
+                        Intent intent = new Intent(requireContext(), PresetDetailActivity.class);
+                        intent.putExtra("PRESET_ID", id);
+                        startActivity(intent);
+                    });
+                });
+        view.findViewById(R.id.fab_add_preset).setOnClickListener(v ->
+                PresetNameDialog.newInstance(null).show(getChildFragmentManager(), PresetNameDialog.RESULT));
 
         return view;
     }
@@ -63,29 +72,5 @@ public class TrainingFragment extends Fragment {
             });
             recycler.setAdapter(adapter);
         });
-    }
-
-    private void showCreatePresetDialog() {
-        EditText input = new EditText(requireContext());
-        input.setHint("Preset Name");
-        input.setTextColor(getResources().getColor(R.color.text_primary, null));
-        input.setHintTextColor(getResources().getColor(R.color.text_secondary, null));
-
-        new AlertDialog.Builder(requireContext(), android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Neues Preset")
-                .setView(input)
-                .setPositiveButton("Erstellen", (dialog, which) -> {
-                    String name = input.getText().toString().trim();
-                    if (!name.isEmpty()) {
-                        query.run(repo -> repo.insertPreset(new WorkoutPreset(name, String.valueOf(System.currentTimeMillis()))), id -> {
-                            if (id <= 0) { query.showError(); return; }
-                            Intent intent = new Intent(requireContext(), PresetDetailActivity.class);
-                            intent.putExtra("PRESET_ID", id);
-                            startActivity(intent);
-                        });
-                    }
-                })
-                .setNegativeButton("Abbrechen", null)
-                .show();
     }
 }

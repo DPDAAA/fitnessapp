@@ -29,7 +29,7 @@ public class WorkoutQueryTest {
     private static class Screen implements LifecycleOwner {
         final LifecycleRegistry lifecycle = new LifecycleRegistry(this);
         @Override public Lifecycle getLifecycle() { return lifecycle; }
-        Screen() { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE); }
+        Screen() { lifecycle.setCurrentState(Lifecycle.State.RESUMED); }
         void close() { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY); }
     }
 
@@ -67,6 +67,27 @@ public class WorkoutQueryTest {
         });
         assertTrue(done.await(10, TimeUnit.SECONDS));
         assertTrue(correctThreads.get());
+        assertFalse(stale.get());
+    }
+
+    @Test public void pausedScreenDefersResultsAndDiscardsOutdatedReads() throws Exception {
+        CountDownLatch worked = new CountDownLatch(1);
+        CountDownLatch rendered = new CountDownLatch(1);
+        AtomicBoolean stale = new AtomicBoolean();
+        main(() -> {
+            screen.lifecycle.setCurrentState(Lifecycle.State.CREATED);
+            query.load(repo -> 1, ignored -> stale.set(true));
+            query.run(repo -> 2, ignored -> rendered.countDown());
+            query.run(repo -> { worked.countDown(); return 3; }, ignored -> {});
+        });
+        assertTrue(worked.await(10, TimeUnit.SECONDS));
+        main(() -> {}); // Drain already posted callbacks while the screen is stopped.
+        assertEquals(1, rendered.getCount());
+        main(() -> {
+            query.load(repo -> 4, ignored -> {});
+            screen.lifecycle.setCurrentState(Lifecycle.State.RESUMED);
+        });
+        assertTrue(rendered.await(10, TimeUnit.SECONDS));
         assertFalse(stale.get());
     }
 

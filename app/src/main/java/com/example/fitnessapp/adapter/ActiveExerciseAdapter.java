@@ -1,6 +1,7 @@
 package com.example.fitnessapp.adapter;
 
 import android.app.AlertDialog;
+import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -33,6 +34,7 @@ import java.util.List;
 public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAdapter.ExerciseViewHolder> {
 
     private List<SessionExercise> exercises;
+    private Bundle pendingInput;
     private final WorkoutRows rows;
     private final WorkoutQuery query;
     private final Runnable onProgress, reloadAfterError;
@@ -164,6 +166,43 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
         writer.save(set, afterSave, reloadAfterError);
     }
 
+    // The same view IDs occur in every row. Restore by database identity, not adapter position.
+    public Bundle saveInput(View focused) {
+        if (!(focused instanceof EditText) || !(focused.getTag() instanceof WorkoutSet)) return pendingInput;
+        EditText input = (EditText) focused;
+        WorkoutSet set = (WorkoutSet) input.getTag();
+        Bundle draft = new Bundle();
+        draft.putLong("exercise", set.getSessionExerciseId());
+        draft.putLong("set", set.getId());
+        draft.putInt("number", set.getSetNumber());
+        draft.putInt("field", input.getId());
+        draft.putString("text", input.getText().toString());
+        draft.putInt("cursor", input.getSelectionStart());
+        return draft;
+    }
+
+    public void restoreInput(Bundle draft) {
+        pendingInput = draft;
+    }
+
+    private void bindInput(WorkoutSet set, EditText weight, EditText reps) {
+        weight.setTag(set);
+        reps.setTag(set);
+        Bundle draft = pendingInput;
+        if (draft == null || draft.getLong("exercise") != set.getSessionExerciseId()) return;
+        // A newly edited row may still be waiting for its INSERT to return an ID.
+        long id = draft.getLong("set");
+        if (id > 0 ? id != set.getId() : draft.getInt("number") != set.getSetNumber()) return;
+        pendingInput = null;
+        EditText field = draft.getInt("field") == weight.getId() ? weight : reps;
+        field.setText(draft.getString("text"));
+        field.post(() -> {
+            if (!field.isAttachedToWindow() || field.getTag() != set) return;
+            field.requestFocus();
+            field.setSelection(Math.max(0, Math.min(draft.getInt("cursor"), field.length())));
+        });
+    }
+
     private static String weightText(Double weight) {
         return weight == null ? "" : BigDecimal.valueOf(weight).stripTrailingZeros().toPlainString().replace('.', ',');
     }
@@ -190,6 +229,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
 
         SetInput input = new SetInput(set, weight, reps, holder.btnAddSet);
         input.display(set);
+        bindInput(set, weight, reps);
         weight.addTextChangedListener(input);
         reps.addTextChangedListener(input);
         weight.setOnFocusChangeListener((v, focused) -> {

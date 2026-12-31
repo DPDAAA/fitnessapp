@@ -3,7 +3,6 @@ package com.example.fitnessapp;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
-import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
@@ -21,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.fitnessapp.adapter.PresetExerciseAdapter;
 import com.example.fitnessapp.model.PresetExercise;
 import com.example.fitnessapp.ui.ExerciseEditorDialog;
+import com.example.fitnessapp.ui.PresetNameDialog;
 import com.example.fitnessapp.ui.WorkoutQuery;
 
 import java.util.List;
@@ -76,7 +76,17 @@ public class PresetDetailActivity extends AppCompatActivity {
         loadPresetInfo();
         loadExercises();
 
-        findViewById(R.id.btn_edit_name).setOnClickListener(v -> showEditNameDialog());
+        getSupportFragmentManager().setFragmentResultListener(PresetNameDialog.RESULT, this, (key, result) -> {
+            String name = result.getString("name");
+            query.run(repo -> {
+                repo.updatePresetName(presetId, name);
+                return repo.getPresetById(presetId);
+            }, preset -> {
+                if (preset != null) tvName.setText(preset.getName());
+            });
+        });
+        findViewById(R.id.btn_edit_name).setOnClickListener(v -> PresetNameDialog.newInstance(tvName.getText().toString())
+                .show(getSupportFragmentManager(), PresetNameDialog.RESULT));
         
         findViewById(R.id.btn_delete_preset).setOnClickListener(v -> {
             new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
@@ -171,27 +181,5 @@ public class PresetDetailActivity extends AppCompatActivity {
             }
         };
         new ItemTouchHelper(callback).attachToRecyclerView(recycler);
-    }
-
-    private void showEditNameDialog() {
-        EditText input = new EditText(this);
-        input.setText(tvName.getText());
-        input.setTextColor(getResources().getColor(R.color.text_primary, null));
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Preset umbenennen")
-                .setView(input)
-                .setPositiveButton("Speichern", (dialog, which) -> {
-                    String newName = input.getText().toString().trim();
-                    if (!newName.isEmpty()) {
-                        query.run(repo -> {
-                            repo.updatePresetName(presetId, newName);
-                            return repo.getPresetById(presetId);
-                        }, preset -> {
-                            if (preset != null) tvName.setText(preset.getName());
-                        });
-                    }
-                })
-                .setNegativeButton("Abbrechen", null)
-                .show();
     }
 }

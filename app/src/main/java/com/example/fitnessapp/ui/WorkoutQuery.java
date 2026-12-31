@@ -13,6 +13,7 @@ import androidx.lifecycle.LifecycleOwner;
 
 import com.example.fitnessapp.storage.WorkoutRepository;
 
+import java.util.ArrayDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -25,19 +26,43 @@ public final class WorkoutQuery {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private final Context app;
     private WorkoutRepository repository; // Accessed only by WORKER.
+    private final ArrayDeque<Runnable> pending = new ArrayDeque<>();
+    private boolean resumed;
     private volatile int version;
     private volatile boolean closed;
 
     public WorkoutQuery(Context context, LifecycleOwner owner) {
         app = context.getApplicationContext();
         owner.getLifecycle().addObserver((LifecycleEventObserver) (source, event) -> {
-            if (event == Lifecycle.Event.ON_DESTROY) {
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumed = true;
+                // Wait until FragmentManager has finished restoring its fragments.
+                MAIN.post(this::deliverPending);
+            } else if (event == Lifecycle.Event.ON_PAUSE) {
+                resumed = false;
+            } else if (event == Lifecycle.Event.ON_DESTROY) {
+                pending.clear();
                 closed = true;
                 WORKER.execute(() -> {
                     if (repository != null) repository.close();
                 });
             }
         });
+    }
+
+    // Queue UI work only. Navigating away must never cancel an accepted write.
+    private void deliver(int request, Runnable callback) {
+        MAIN.post(() -> {
+            if (closed || obsolete(request)) return;
+            pending.add(() -> {
+                if (!obsolete(request)) callback.run();
+            });
+            deliverPending();
+        });
+    }
+
+    private void deliverPending() {
+        while (resumed && !closed && !pending.isEmpty()) pending.removeFirst().run();
     }
 
     /** Only the newest refresh of this screen may render. */
@@ -70,14 +95,10 @@ public final class WorkoutQuery {
             try {
                 if (repository == null) repository = new WorkoutRepository(app);
                 T value = task.apply(repository);
-                MAIN.post(() -> {
-                    if (!closed && !obsolete(request)) result.accept(value);
-                });
+                deliver(request, () -> result.accept(value));
             } catch (RuntimeException e) {
                 Log.e("WorkoutQuery", "Database operation failed", e);
-                MAIN.post(() -> {
-                    if (!closed && !obsolete(request)) error.run();
-                });
+                deliver(request, error);
             }
         });
     }

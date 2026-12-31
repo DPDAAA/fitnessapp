@@ -37,6 +37,7 @@ import com.example.fitnessapp.ui.WorkoutQuery;
 import com.example.fitnessapp.model.SessionExercise;
 import com.example.fitnessapp.storage.WorkoutRepository;
 import com.example.fitnessapp.util.SettingsManager;
+import com.example.fitnessapp.util.TimeUtils;
 import com.example.fitnessapp.ui.SetNoteDialog;
 import com.example.fitnessapp.util.WorkoutNotification;
 
@@ -46,6 +47,8 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
 
     private WorkoutQuery query;
     private Session session;
+    private long sessionId;
+    private Bundle pendingInput;
     private RecyclerView recycler;
     private ActiveExerciseAdapter adapter;
     private TextView tvDuration;
@@ -65,12 +68,12 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
         @Override
         public void run() {
             if (session != null) {
-                long start = Long.parseLong(session.getStartTime());
-                long diff = System.currentTimeMillis() - start;
+                long start = TimeUtils.parseTimeMs(session.getStartTime());
+                long diff = start > 0 ? Math.max(0, System.currentTimeMillis() - start) : 0;
                 int hours = (int) (diff / (1000 * 60 * 60));
                 int mins = (int) ((diff / (1000 * 60)) % 60);
                 int secs = (int) ((diff / 1000) % 60);
-                tvDuration.setText(String.format("%02d:%02d:%02d", hours, mins, secs));
+                tvDuration.setText(String.format(java.util.Locale.getDefault(), "%02d:%02d:%02d", hours, mins, secs));
             }
             timerHandler.postDelayed(this, 1000);
         }
@@ -82,10 +85,11 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                 if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                     long exerciseId = result.getData().getLongExtra("EXERCISE_ID", -1);
                     if (exerciseId != -1) {
+                        long requestedSession = sessionId;
                         setBusy(true);
                         query.run(repo -> {
                             Session current = repo.getActiveSession();
-                            if (current == null) return -1L;
+                            if (current == null || current.getId() != requestedSession) return -1L;
                             for (Exercise ex : repo.getAllExercises()) {
                                 if (ex.getId() == exerciseId) {
                                     return repo.appendSessionExercise(current.getId(), exerciseId,
@@ -117,6 +121,10 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
         });
 
         query = new WorkoutQuery(this, this);
+        if (savedInstanceState != null) {
+            sessionId = savedInstanceState.getLong("active_session");
+            pendingInput = savedInstanceState.getBundle("set_input");
+        }
 
         settingsManager = new SettingsManager(this);
 
@@ -205,7 +213,12 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                 finish();
                 return;
             }
+            if (sessionId != 0 && sessionId != data.session.getId()) {
+                finish();
+                return;
+            }
             session = data.session;
+            sessionId = session.getId();
             WorkoutNotification.update(this, session);
             TextView title = findViewById(R.id.workout_name);
             title.setText(data.preset == null ? getString(R.string.active_free) : data.preset.getName());
@@ -217,6 +230,8 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                     SetNoteDialog.newInstance(set).show(getSupportFragmentManager(), "set_note");
                 }
             });
+            adapter.restoreInput(pendingInput);
+            pendingInput = null;
             recycler.setAdapter(adapter);
             setBusy(false);
             updateProgress();
@@ -281,6 +296,13 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
         }
 
         timerHandler.post(durationRunnable);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putLong("active_session", sessionId);
+        out.putBundle("set_input", adapter == null ? pendingInput : adapter.saveInput(getCurrentFocus()));
     }
 
     @Override
