@@ -1,0 +1,112 @@
+package com.example.fitnessapp;
+
+import android.content.Context;
+import android.os.Looper;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.LifecycleRegistry;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import com.example.fitnessapp.model.WorkoutSet;
+import com.example.fitnessapp.storage.WorkoutDbHelper;
+import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.ui.SetWriter;
+import com.example.fitnessapp.ui.WorkoutQuery;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public class WorkoutQueryTest {
+    private static class Screen implements LifecycleOwner {
+        final LifecycleRegistry lifecycle = new LifecycleRegistry(this);
+        @Override public Lifecycle getLifecycle() { return lifecycle; }
+        Screen() { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE); }
+        void close() { lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY); }
+    }
+
+    private Context context;
+    private Screen screen;
+    private WorkoutQuery query;
+
+    private void main(Runnable action) {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(action);
+    }
+
+    @Before public void setup() {
+        context = new TestDatabaseContext(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        main(() -> {
+            screen = new Screen();
+            query = new WorkoutQuery(context, screen);
+        });
+    }
+
+    @After public void cleanup() {
+        main(() -> screen.close());
+        context.deleteDatabase(WorkoutDbHelper.DATABASE_NAME);
+    }
+
+    @Test public void onlyLatestReadRendersOnMainThread() throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicBoolean stale = new AtomicBoolean();
+        AtomicBoolean correctThreads = new AtomicBoolean();
+        main(() -> {
+            query.load(repo -> 1, ignored -> stale.set(true));
+            query.load(repo -> Looper.myLooper() != Looper.getMainLooper(), background -> {
+                correctThreads.set(background && Looper.myLooper() == Looper.getMainLooper());
+                done.countDown();
+            });
+        });
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        assertTrue(correctThreads.get());
+        assertFalse(stale.get());
+    }
+
+    @Test public void rapidEditsSurviveNavigationAndPrecedeCompletion() throws Exception {
+        long session, exercise;
+        try (WorkoutRepository repo = new WorkoutRepository(context)) {
+            session = repo.startSession(null, "1000");
+            exercise = repo.appendSessionExercise(session, null, "Test", "Brust");
+        }
+        AtomicBoolean stale = new AtomicBoolean();
+        AtomicReference<List<WorkoutSet>> result = new AtomicReference<>();
+        CountDownLatch done = new CountDownLatch(1);
+        main(() -> {
+            WorkoutSet row = new WorkoutSet(exercise, 1, null, 8.0, false);
+            SetWriter writer = new SetWriter(query, 0);
+            Runnable unexpected = () -> stale.set(true);
+            writer.save(row, unexpected, unexpected);
+            row.setWeight(80.0);
+            writer.save(row, unexpected, unexpected);
+            row.setReps(12);
+            row.setCompleted(true);
+            writer.save(row, unexpected, unexpected);
+            row.setWeight(999.0); // Unsubmitted edits must not leak into an earlier request.
+            query.run(repo -> repo.completeSession(session, "2000"), ignored -> stale.set(true));
+            screen.close();
+            screen = new Screen();
+            query = new WorkoutQuery(context, screen);
+            query.load(repo -> repo.getActiveSession() == null
+                    ? repo.getSetsForSessionExercise(exercise) : null, sets -> {
+                result.set(sets);
+                done.countDown();
+            });
+        });
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        assertFalse(stale.get());
+        assertNotNull(result.get());
+        assertEquals(1, result.get().size());
+        WorkoutSet saved = result.get().get(0);
+        assertEquals(80.0, saved.getWeight(), 0.001);
+        assertEquals(Integer.valueOf(12), saved.getReps());
+        assertTrue(saved.isCompleted());
+    }
+}

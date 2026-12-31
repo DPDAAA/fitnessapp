@@ -14,20 +14,19 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.model.TrainedExercise;
-import com.example.fitnessapp.storage.WorkoutRepository;
 
 import java.util.List;
 
 public class StatsProgressSelectionFragment extends Fragment {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     private RecyclerView recycler;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_stats_progress_selection, container, false);
-        repo = new WorkoutRepository(requireContext());
+        query = new WorkoutQuery(requireContext(), getViewLifecycleOwner());
         recycler = view.findViewById(R.id.recycler_trained_exercises);
         recycler.setLayoutManager(new LinearLayoutManager(getContext()));
         return view;
@@ -40,15 +39,16 @@ public class StatsProgressSelectionFragment extends Fragment {
     }
 
     private void loadData() {
-        List<TrainedExercise> exercises = repo.getTrainedExercisesAdvanced();
+        query.load(repo -> repo.getTrainedExercisesAdvanced(), exercises -> {
         
-        if (exercises.isEmpty()) {
-            if (getContext() != null) {
-                Toast.makeText(getContext(), "Noch keine abgeschlossenen Übungen vorhanden.", Toast.LENGTH_LONG).show();
+            if (exercises.isEmpty()) {
+                if (getContext() != null) {
+                    Toast.makeText(getContext(), "Noch keine abgeschlossenen Übungen vorhanden.", Toast.LENGTH_LONG).show();
+                }
+            } else {
+                recycler.setAdapter(new TrainedExerciseAdapter(exercises));
             }
-        } else {
-            recycler.setAdapter(new TrainedExerciseAdapter(exercises));
-        }
+        });
     }
 
     private class TrainedExerciseAdapter extends RecyclerView.Adapter<TrainedExerciseAdapter.ViewHolder> {

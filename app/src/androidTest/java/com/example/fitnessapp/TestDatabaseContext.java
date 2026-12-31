@@ -12,6 +12,7 @@ import java.util.UUID;
 final class TestDatabaseContext extends ContextWrapper {
     private final String prefix = "tracking-test-" + UUID.randomUUID() + "-";
     TestDatabaseContext(Context context) { super(context); }
+    @Override public Context getApplicationContext() { return this; }
     @Override public SharedPreferences getSharedPreferences(String name, int mode) {
         return super.getSharedPreferences(prefix + name, mode);
     }

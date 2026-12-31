@@ -24,7 +24,7 @@ public class StatsVolumeFragment extends Fragment {
 
     @Nullable @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
-        query = new WorkoutQuery();
+        query = new WorkoutQuery(requireContext(), getViewLifecycleOwner());
         return inflater.inflate(R.layout.fragment_stats_volume, container, false);
     }
 
@@ -33,7 +33,7 @@ public class StatsVolumeFragment extends Fragment {
         LinearLayout rows = requireView().findViewById(R.id.volume_weeks);
         TextView status = requireView().findViewById(R.id.volume_status);
         long[] starts = TimeUtils.getLast7WeeksStartMs();
-        query.load(requireContext(), repo -> repo.getWeeklyVolumesAdvanced(starts, TimeUtils.getLast7WeeksLabels(starts)),
+        query.load(repo -> repo.getWeeklyVolumesAdvanced(starts, TimeUtils.getLast7WeeksLabels(starts)),
                 weeks -> {
                     status.setVisibility(View.GONE);
                     render(rows, weeks);
@@ -62,10 +62,5 @@ public class StatsVolumeFragment extends Fragment {
                     + " · Sätze gewertet  " + week.getVolumeSets() + "/" + week.getSets());
             rows.addView(row);
         }
-    }
-
-    @Override public void onDestroyView() {
-        query.close();
-        super.onDestroyView();
     }
 }

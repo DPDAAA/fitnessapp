@@ -18,12 +18,10 @@ import com.example.fitnessapp.ActiveWorkoutActivity;
 import com.example.fitnessapp.PresetDetailActivity;
 import com.example.fitnessapp.adapter.PresetAdapter;
 import com.example.fitnessapp.model.WorkoutPreset;
-import com.example.fitnessapp.storage.WorkoutRepository;
-import java.util.List;
 
 public class TrainingFragment extends Fragment {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     private RecyclerView recycler;
     private PresetAdapter adapter;
 
@@ -31,16 +29,15 @@ public class TrainingFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_training, container, false);
-        repo = new WorkoutRepository(requireContext());
+        query = new WorkoutQuery(requireContext(), getViewLifecycleOwner());
 
         view.findViewById(R.id.btn_free_workout).setOnClickListener(v -> {
-            long sessionId = repo.startSession(null, String.valueOf(System.currentTimeMillis()));
-            if (sessionId == -1) {
-                Toast.makeText(getContext(), repo.getActiveSession() != null
-                        ? "Es läuft bereits ein Training!" : "Training konnte nicht gestartet werden.", Toast.LENGTH_SHORT).show();
-            } else {
-                startActivity(new Intent(requireContext(), ActiveWorkoutActivity.class));
-            }
+            v.setEnabled(false);
+            query.run(repo -> repo.startSession(null, String.valueOf(System.currentTimeMillis())), id -> {
+                v.setEnabled(true);
+                if (id > 0) startActivity(new Intent(requireContext(), ActiveWorkoutActivity.class));
+                else Toast.makeText(requireContext(), "Start fehlgeschlagen. Läuft bereits ein Training?", Toast.LENGTH_SHORT).show();
+            }, () -> { v.setEnabled(true); query.showError(); });
         });
 
         recycler = view.findViewById(R.id.recycler_presets);
@@ -58,13 +55,14 @@ public class TrainingFragment extends Fragment {
     }
 
     private void loadPresets() {
-        List<WorkoutPreset> presets = repo.getAllPresets();
-        adapter = new PresetAdapter(presets, preset -> {
-            Intent intent = new Intent(requireContext(), PresetDetailActivity.class);
-            intent.putExtra("PRESET_ID", preset.getId());
-            startActivity(intent);
+        query.load(repo -> repo.getAllPresets(), presets -> {
+            adapter = new PresetAdapter(presets, preset -> {
+                Intent intent = new Intent(requireContext(), PresetDetailActivity.class);
+                intent.putExtra("PRESET_ID", preset.getId());
+                startActivity(intent);
+            });
+            recycler.setAdapter(adapter);
         });
-        recycler.setAdapter(adapter);
     }
 
     private void showCreatePresetDialog() {
@@ -79,10 +77,12 @@ public class TrainingFragment extends Fragment {
                 .setPositiveButton("Erstellen", (dialog, which) -> {
                     String name = input.getText().toString().trim();
                     if (!name.isEmpty()) {
-                        long id = repo.insertPreset(new WorkoutPreset(name, String.valueOf(System.currentTimeMillis())));
-                        Intent intent = new Intent(requireContext(), PresetDetailActivity.class);
-                        intent.putExtra("PRESET_ID", id);
-                        startActivity(intent);
+                        query.run(repo -> repo.insertPreset(new WorkoutPreset(name, String.valueOf(System.currentTimeMillis()))), id -> {
+                            if (id <= 0) { query.showError(); return; }
+                            Intent intent = new Intent(requireContext(), PresetDetailActivity.class);
+                            intent.putExtra("PRESET_ID", id);
+                            startActivity(intent);
+                        });
                     }
                 })
                 .setNegativeButton("Abbrechen", null)

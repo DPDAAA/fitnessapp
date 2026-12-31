@@ -14,7 +14,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.model.Exercise;
-import com.example.fitnessapp.storage.WorkoutRepository;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -36,6 +36,7 @@ public class ExerciseEditorDialog extends DialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(Bundle savedInstanceState) {
+        WorkoutQuery query = new WorkoutQuery(requireContext(), this);
         Bundle args = requireArguments();
         long id = args.getLong("id");
         View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_create_exercise, null);
@@ -60,25 +61,26 @@ public class ExerciseEditorDialog extends DialogFragment {
                 name.setError(getString(R.string.exercise_name_required));
                 return;
             }
-            WorkoutRepository repo = new WorkoutRepository(requireContext());
-            try {
-                Exercise exercise = new Exercise(id, value, muscle.getSelectedItem().toString());
-                long savedId = id == 0 ? repo.insertExercise(exercise) : id;
-                boolean saved = id == 0 ? savedId != -1 : repo.updateExercise(exercise) == 1;
-                if (!saved) {
-                    Toast.makeText(requireContext(), R.string.exercise_save_failed, Toast.LENGTH_LONG).show();
+            Exercise exercise = new Exercise(id, value, muscle.getSelectedItem().toString());
+            v.setEnabled(false);
+            Runnable failed = () -> {
+                v.setEnabled(true);
+                Toast.makeText(requireContext(), R.string.exercise_save_failed, Toast.LENGTH_LONG).show();
+            };
+            query.run(repo -> {
+                if (id == 0) return repo.insertExercise(exercise);
+                return repo.updateExercise(exercise) == 1 ? id : -1L;
+            }, savedId -> {
+                if (savedId <= 0) {
+                    failed.run();
                     return;
                 }
-                Bundle result = new Bundle();
-                result.putLong("id", savedId);
-                result.putString("muscle", exercise.getMuscleGroup());
-                getParentFragmentManager().setFragmentResult(RESULT_KEY, result);
-                dismiss();
-            } catch (android.database.SQLException e) {
-                Toast.makeText(requireContext(), R.string.exercise_save_failed, Toast.LENGTH_LONG).show();
-            } finally {
-                repo.close();
-            }
+                    Bundle result = new Bundle();
+                    result.putLong("id", savedId);
+                    result.putString("muscle", exercise.getMuscleGroup());
+                    getParentFragmentManager().setFragmentResult(RESULT_KEY, result);
+                dismissAllowingStateLoss();
+            }, failed);
         });
         return new AlertDialog.Builder(requireContext()).setView(view).create();
     }

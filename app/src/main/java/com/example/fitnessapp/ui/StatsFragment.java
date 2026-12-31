@@ -24,7 +24,7 @@ public class StatsFragment extends Fragment {
     @Nullable @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         View view = inflater.inflate(R.layout.fragment_stats_overview, container, false);
-        query = new WorkoutQuery();
+        query = new WorkoutQuery(requireContext(), getViewLifecycleOwner());
         if (state != null) selectedPeriod = state.getInt("period", 1);
         Spinner period = view.findViewById(R.id.stats_period);
         ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(requireContext(), R.array.stats_periods, R.layout.spinner_item_muscle);
@@ -61,7 +61,7 @@ public class StatsFragment extends Fragment {
         status.setVisibility(View.VISIBLE);
         status.setText(R.string.stats_loading);
         view.findViewById(R.id.stats_metrics).setVisibility(View.GONE);
-        query.load(requireContext(), repo -> new PeriodStats[]{
+        query.load(repo -> new PeriodStats[]{
                 repo.getPeriodStats(start, end),
                 days == 0 ? null : repo.getPeriodStats(start - span, start)
         }, result -> render(view, result[0], result[1], days), () -> status.setText(R.string.stats_error));
@@ -118,9 +118,5 @@ public class StatsFragment extends Fragment {
     @Override public void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
         state.putInt("period", selectedPeriod);
-    }
-    @Override public void onDestroyView() {
-        query.close();
-        super.onDestroyView();
     }
 }

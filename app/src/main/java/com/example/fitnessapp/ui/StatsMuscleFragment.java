@@ -14,21 +14,21 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.model.MuscleGroupStat;
-import com.example.fitnessapp.storage.WorkoutRepository;
+
 import com.example.fitnessapp.util.SettingsManager;
 
 import java.util.List;
 
 public class StatsMuscleFragment extends Fragment {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     private RecyclerView recycler;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_stats_muscle, container, false);
-        repo = new WorkoutRepository(requireContext());
+        query = new WorkoutQuery(requireContext(), getViewLifecycleOwner());
         recycler = view.findViewById(R.id.recycler_muscle_stats);
         recycler.setLayoutManager(new LinearLayoutManager(getContext()));
         return view;
@@ -41,9 +41,10 @@ public class StatsMuscleFragment extends Fragment {
     }
 
     private void loadData() {
-        List<MuscleGroupStat> stats = repo.getMuscleGroupStats(System.currentTimeMillis() - 28 * 86400000L, System.currentTimeMillis());
-        requireView().findViewById(R.id.stats_muscle_empty).setVisibility(stats.isEmpty() ? View.VISIBLE : View.GONE);
-        recycler.setAdapter(new MuscleAdapter(stats));
+        query.load(repo -> repo.getMuscleGroupStats(System.currentTimeMillis() - 28 * 86400000L, System.currentTimeMillis()), stats -> {
+            requireView().findViewById(R.id.stats_muscle_empty).setVisibility(stats.isEmpty() ? View.VISIBLE : View.GONE);
+            recycler.setAdapter(new MuscleAdapter(stats));
+        });
     }
 
     private class MuscleAdapter extends RecyclerView.Adapter<MuscleAdapter.ViewHolder> {
@@ -92,9 +93,5 @@ public class StatsMuscleFragment extends Fragment {
                 progressBar = itemView.findViewById(R.id.progress_volume);
             }
         }
-    }
-    @Override public void onDestroyView() {
-        if (repo != null) repo.close();
-        super.onDestroyView();
     }
 }

@@ -11,12 +11,11 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.fitnessapp.adapter.TrainedExerciseAdapter;
-import com.example.fitnessapp.storage.WorkoutRepository;
-import java.util.List;
+import com.example.fitnessapp.ui.WorkoutQuery;
 
 public class ProgressSelectionActivity extends AppCompatActivity {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -30,27 +29,22 @@ public class ProgressSelectionActivity extends AppCompatActivity {
             return insets;
         });
 
-        repo = new WorkoutRepository(this);
+        query = new WorkoutQuery(this, this);
         RecyclerView recycler = findViewById(R.id.recycler_trained_exercises);
         recycler.setLayoutManager(new LinearLayoutManager(this));
 
-        List<String> exercises = repo.getTrainedExerciseNames();
+        query.load(repo -> repo.getTrainedExerciseNames(), exercises -> {
         
-        if (exercises.isEmpty()) {
-            Toast.makeText(this, "Noch keine abgeschlossenen Übungen vorhanden.", Toast.LENGTH_LONG).show();
-        } else {
-            TrainedExerciseAdapter adapter = new TrainedExerciseAdapter(exercises, name -> {
-                Intent intent = new Intent(this, ExerciseProgressActivity.class);
-                intent.putExtra("EXERCISE_NAME", name);
-                startActivity(intent);
-            });
-            recycler.setAdapter(adapter);
-        }
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (repo != null) repo.close();
+            if (exercises.isEmpty()) {
+                Toast.makeText(this, "Noch keine abgeschlossenen Übungen vorhanden.", Toast.LENGTH_LONG).show();
+            } else {
+                TrainedExerciseAdapter adapter = new TrainedExerciseAdapter(exercises, name -> {
+                    Intent intent = new Intent(this, ExerciseProgressActivity.class);
+                    intent.putExtra("EXERCISE_NAME", name);
+                    startActivity(intent);
+                });
+                recycler.setAdapter(adapter);
+            }
+        });
     }
 }

@@ -37,7 +37,7 @@ public class HomeFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_home, container, false);
-        query = new WorkoutQuery();
+        query = new WorkoutQuery(requireContext(), getViewLifecycleOwner());
         Button btnStartNew = view.findViewById(R.id.btn_start_new);
         btnStartNew.setVisibility(View.GONE);
         btnStartNew.setOnClickListener(v -> {
@@ -58,7 +58,7 @@ public class HomeFragment extends Fragment {
     public void onResume() {
         super.onResume();
         View view = requireView();
-        query.load(requireContext(), repo -> {
+        query.load(repo -> {
             Dashboard data = new Dashboard();
             data.active = repo.getActiveSession() != null;
             data.week = repo.getCompletedSessionsForTimeRange(
@@ -132,10 +132,5 @@ public class HomeFragment extends Fragment {
     private void open(SessionSummary session) {
         startActivity(new Intent(requireContext(), SessionDetailActivity.class)
                 .putExtra("SESSION_ID", session.getSessionId()));
-    }
-
-    @Override public void onDestroyView() {
-        query.close();
-        super.onDestroyView();
     }
 }

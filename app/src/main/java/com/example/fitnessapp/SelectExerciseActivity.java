@@ -16,14 +16,14 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.fitnessapp.adapter.ExerciseListAdapter;
 import com.example.fitnessapp.model.Exercise;
-import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.ui.WorkoutQuery;
 import java.util.List;
 import android.view.View;
 import com.example.fitnessapp.ui.ExerciseEditorDialog;
 
 public class SelectExerciseActivity extends AppCompatActivity {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     private RecyclerView recycler;
     private EditText search;
     private List<Exercise> exercises;
@@ -40,7 +40,7 @@ public class SelectExerciseActivity extends AppCompatActivity {
             return insets;
         });
 
-        repo = new WorkoutRepository(this);
+        query = new WorkoutQuery(this, this);
         recycler = findViewById(R.id.recycler_exercises);
         recycler.setLayoutManager(new LinearLayoutManager(this));
         
@@ -52,8 +52,18 @@ public class SelectExerciseActivity extends AppCompatActivity {
         });
         getSupportFragmentManager().setFragmentResultListener(ExerciseEditorDialog.RESULT_KEY, this, (key, result) -> {
             search.setText("");
-            loadExercises();
-            long savedId = result.getLong("id", -1);
+            loadExercises(result.getLong("id", -1));
+        });
+        loadExercises(-1);
+        findViewById(R.id.fab_create_exercise).setOnClickListener(v ->
+                ExerciseEditorDialog.newInstance(0, "", "").show(getSupportFragmentManager(), "exercise_editor"));
+    }
+
+    private void loadExercises(long savedId) {
+        query.load(repo -> repo.getAllExercises(), all -> {
+            exercises = ExerciseCatalog.grouped(all,
+                    getResources().getStringArray(R.array.muscle_groups), getString(R.string.exercise_other));
+            showFilteredExercises();
             for (int i = 0; i < exercises.size(); i++) {
                 if (exercises.get(i).getId() == savedId) {
                     recycler.scrollToPosition(i);
@@ -61,18 +71,10 @@ public class SelectExerciseActivity extends AppCompatActivity {
                 }
             }
         });
-        loadExercises();
-        findViewById(R.id.fab_create_exercise).setOnClickListener(v ->
-                ExerciseEditorDialog.newInstance(0, "", "").show(getSupportFragmentManager(), "exercise_editor"));
-    }
-
-    private void loadExercises() {
-        exercises = ExerciseCatalog.grouped(repo.getAllExercises(),
-                getResources().getStringArray(R.array.muscle_groups), getString(R.string.exercise_other));
-        showFilteredExercises();
     }
 
     private void showFilteredExercises() {
+        if (exercises == null) return;
         List<Exercise> visible = ExerciseCatalog.search(exercises, search.getText().toString());
         TextView empty = findViewById(R.id.tv_empty_exercises);
         empty.setText(exercises.isEmpty() ? R.string.exercise_catalog_empty : R.string.exercise_no_match);
@@ -84,11 +86,5 @@ public class SelectExerciseActivity extends AppCompatActivity {
             finish();
         });
         recycler.setAdapter(adapter);
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (repo != null) repo.close();
     }
 }

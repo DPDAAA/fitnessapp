@@ -18,7 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fitnessapp.adapter.ExerciseProgressAdapter;
 import com.example.fitnessapp.model.ExerciseProgressEntry;
-import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.ui.WorkoutQuery;
 import com.example.fitnessapp.util.SettingsManager;
 import com.example.fitnessapp.util.TimeUtils;
 
@@ -28,7 +28,7 @@ import java.util.List;
 
 public class ExerciseProgressActivity extends AppCompatActivity {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,16 +51,17 @@ public class ExerciseProgressActivity extends AppCompatActivity {
         TextView tvTitle = findViewById(R.id.tv_exercise_title);
         tvTitle.setText(exerciseName);
 
-        repo = new WorkoutRepository(this);
-        List<ExerciseProgressEntry> entries = repo.getExerciseProgress(exerciseName);
+        query = new WorkoutQuery(this, this);
+        query.load(repo -> repo.getExerciseProgress(exerciseName), entries -> {
         
-        SettingsManager settingsManager = new SettingsManager(this);
+            SettingsManager settingsManager = new SettingsManager(this);
 
-        RecyclerView recycler = findViewById(R.id.recycler_progress_entries);
-        recycler.setLayoutManager(new LinearLayoutManager(this));
-        recycler.setAdapter(new ExerciseProgressAdapter(entries, settingsManager));
+            RecyclerView recycler = findViewById(R.id.recycler_progress_entries);
+            recycler.setLayoutManager(new LinearLayoutManager(this));
+            recycler.setAdapter(new ExerciseProgressAdapter(entries, settingsManager));
         
-        setupChart(entries, settingsManager);
+            setupChart(entries, settingsManager);
+        });
     }
     
     private void setupChart(List<ExerciseProgressEntry> entries, SettingsManager settingsManager) {
@@ -140,11 +141,5 @@ public class ExerciseProgressActivity extends AppCompatActivity {
             label.setMaxLines(1);
             chartLabelsContainer.addView(label);
         }
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (repo != null) repo.close();
     }
 }

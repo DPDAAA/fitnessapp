@@ -14,16 +14,13 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fitnessapp.adapter.ExerciseAdapter;
-import com.example.fitnessapp.model.PlanExercise;
 import com.example.fitnessapp.model.Session;
-import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.ui.WorkoutQuery;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
-
-import java.util.List;
 
 public class WorkoutOverviewActivity extends AppCompatActivity {
 
-    private WorkoutRepository repository;
+    private WorkoutQuery query;
     private long dayId;
     private RecyclerView recyclerExercises;
     private ExerciseAdapter adapter;
@@ -46,7 +43,7 @@ public class WorkoutOverviewActivity extends AppCompatActivity {
             return;
         }
 
-        repository = new WorkoutRepository(this);
+        query = new WorkoutQuery(this, this);
         recyclerExercises = findViewById(R.id.recycler_exercises);
         recyclerExercises.setLayoutManager(new LinearLayoutManager(this));
 
@@ -58,23 +55,27 @@ public class WorkoutOverviewActivity extends AppCompatActivity {
         Button btnStartWorkout = findViewById(R.id.btn_start_workout_session);
         btnStartWorkout.setOnClickListener(v -> {
             Session session = new Session(dayId, String.valueOf(System.currentTimeMillis()), null, Session.STATUS_ACTIVE);
-            long sessionId = repository.insertSession(session);
-            if (sessionId == -1) {
-                Toast.makeText(this, "Workout already in progress!", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(this, "Workout Session Started!", Toast.LENGTH_SHORT).show();
-                finish();
-            }
+            query.run(repo -> repo.insertSession(session), sessionId -> {
+                if (sessionId == -1) {
+                    Toast.makeText(this, "Workout already in progress!", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Workout Session Started!", Toast.LENGTH_SHORT).show();
+                    finish();
+                }
+            });
         });
     }
 
     private void loadExercises() {
-        List<PlanExercise> exercises = repository.getExercisesForDay(dayId);
-        adapter = new ExerciseAdapter(exercises, (exercise, position) -> {
-            repository.deletePlanExercise(exercise.getId());
-            adapter.removeExercise(position);
+        query.load(repo -> repo.getExercisesForDay(dayId), exercises -> {
+            adapter = new ExerciseAdapter(exercises, (exercise, position) -> {
+                query.run(repo -> repo.deletePlanExercise(exercise.getId()), deleted -> {
+                    if (deleted == 1) loadExercises();
+                    else query.showError();
+                });
+            });
+            recyclerExercises.setAdapter(adapter);
         });
-        recyclerExercises.setAdapter(adapter);
     }
 
     private void showAddExerciseDialog() {
@@ -107,20 +108,18 @@ public class WorkoutOverviewActivity extends AppCompatActivity {
             int reps = editReps.getText().toString().isEmpty() ? 0 : Integer.parseInt(editReps.getText().toString());
             double weight = editWeight.getText().toString().isEmpty() ? 0.0 : Double.parseDouble(editWeight.getText().toString());
             
-            long id = repository.insertPlanExercise(dayId, name, muscle, sets, reps, weight);
-            adapter.addExercise(new PlanExercise(id, dayId, name, muscle, sets, reps, weight));
-            
-            dialog.dismiss();
+            v.setEnabled(false);
+            query.run(repo -> repo.insertPlanExercise(dayId, name, muscle, sets, reps, weight), id -> {
+                v.setEnabled(true);
+                if (id <= 0) {
+                    query.showError();
+                    return;
+                }
+                loadExercises();
+                dialog.dismiss();
+            }, () -> { v.setEnabled(true); query.showError(); });
         });
 
         dialog.show();
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (repository != null) {
-            repository.close();
-        }
     }
 }

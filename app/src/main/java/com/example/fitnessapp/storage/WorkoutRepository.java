@@ -885,7 +885,7 @@ public class WorkoutRepository implements AutoCloseable {
 
     public int updateWorkoutSet(WorkoutSet set) {
         ContentValues cv = new ContentValues();
-        cv.put(WorkoutDbHelper.COL_SET_NUMBER, set.getSetNumber());
+        // A queued input edit must not undo renumbering after a deletion.
         cv.put(WorkoutDbHelper.COL_SET_REPS, set.getReps());
         cv.put(WorkoutDbHelper.COL_SET_WEIGHT, set.getWeight());
         cv.put(WorkoutDbHelper.COL_SET_COMPLETED, set.isCompleted() ? 1 : 0);

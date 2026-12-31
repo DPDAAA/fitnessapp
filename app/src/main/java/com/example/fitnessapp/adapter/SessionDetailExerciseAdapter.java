@@ -11,19 +11,19 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.model.SessionExercise;
 import com.example.fitnessapp.model.WorkoutSet;
-import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.storage.WorkoutRows;
 import com.example.fitnessapp.util.SettingsManager;
 import java.util.List;
 
 public class SessionDetailExerciseAdapter extends RecyclerView.Adapter<SessionDetailExerciseAdapter.ViewHolder> {
 
     private List<SessionExercise> exercises;
-    private WorkoutRepository repo;
+    private final WorkoutRows rows;
     private SettingsManager settingsManager;
 
-    public SessionDetailExerciseAdapter(List<SessionExercise> exercises, WorkoutRepository repo, SettingsManager settingsManager) {
-        this.exercises = exercises;
-        this.repo = repo;
+    public SessionDetailExerciseAdapter(WorkoutRows rows, SettingsManager settingsManager) {
+        this.exercises = rows.exercises;
+        this.rows = rows;
         this.settingsManager = settingsManager;
     }
 
@@ -37,17 +37,17 @@ public class SessionDetailExerciseAdapter extends RecyclerView.Adapter<SessionDe
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         SessionExercise exercise = exercises.get(position);
-        
+
         holder.tvName.setText(exercise.getName());
         holder.tvMuscle.setText(exercise.getMuscleGroup());
-        
+
         holder.setsContainer.removeAllViews();
-        
-        List<WorkoutSet> sets = repo.getSetsForSessionExercise(exercise.getId());
+
+        List<WorkoutSet> sets = rows.sets.get(exercise.getId());
         for (WorkoutSet set : sets) {
             View setView = LayoutInflater.from(holder.setsContainer.getContext())
                     .inflate(R.layout.item_session_detail_set, holder.setsContainer, false);
-            
+
             View noteButton = setView.findViewById(R.id.btn_set_note);
             noteButton.setVisibility(set.getNote().isEmpty() ? View.GONE : View.VISIBLE);
             noteButton.setContentDescription(setView.getContext().getString(R.string.set_note_read));
@@ -58,15 +58,15 @@ public class SessionDetailExerciseAdapter extends RecyclerView.Adapter<SessionDe
             TextView tvWeight = setView.findViewById(R.id.tv_weight);
             TextView tvReps = setView.findViewById(R.id.tv_reps);
             ImageView imgCheck = setView.findViewById(R.id.img_check_indicator);
-            
+
             tvNum.setText(String.valueOf(set.getSetNumber()));
-            
+
             String wStr = set.getWeight() != null ? settingsManager.formatWeightDisplay(set.getWeight()) : "-";
             String rStr = set.getReps() != null ? String.valueOf(set.getReps()) : "-";
-            
+
             tvWeight.setText(wStr);
             tvReps.setText(rStr + " Reps");
-            
+
             if (set.isCompleted()) {
                 imgCheck.setColorFilter(holder.itemView.getContext().getResources().getColor(R.color.dark_red, null));
             } else {
@@ -74,7 +74,7 @@ public class SessionDetailExerciseAdapter extends RecyclerView.Adapter<SessionDe
                 tvWeight.setTextColor(holder.itemView.getContext().getResources().getColor(R.color.text_secondary, null));
                 tvReps.setTextColor(holder.itemView.getContext().getResources().getColor(R.color.text_secondary, null));
             }
-            
+
             holder.setsContainer.addView(setView);
         }
     }

@@ -17,7 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.adapter.ExerciseProgressAdapter;
 import com.example.fitnessapp.model.ExerciseProgressEntry;
-import com.example.fitnessapp.storage.WorkoutRepository;
+
 import com.example.fitnessapp.util.SettingsManager;
 import com.example.fitnessapp.util.TimeUtils;
 
@@ -27,7 +27,7 @@ import java.util.List;
 
 public class StatsExerciseProgressFragment extends Fragment {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     
     @Nullable
     @Override
@@ -39,7 +39,7 @@ public class StatsExerciseProgressFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         
-        repo = new WorkoutRepository(requireContext());
+        query = new WorkoutQuery(requireContext(), getViewLifecycleOwner());
         
         Bundle args = getArguments();
         if (args == null) return;
@@ -50,26 +50,27 @@ public class StatsExerciseProgressFragment extends Fragment {
         TextView tvTitle = view.findViewById(R.id.tv_exercise_title);
         tvTitle.setText(exName);
         
-        List<ExerciseProgressEntry> entries = repo.getExerciseProgressAdvanced(exId, exName);
-        SettingsManager settingsManager = new SettingsManager(requireContext());
+        query.load(repo -> repo.getExerciseProgressAdvanced(exId, exName), entries -> {
+            SettingsManager settingsManager = new SettingsManager(requireContext());
         
-        RecyclerView recycler = view.findViewById(R.id.recycler_progress_entries);
-        recycler.setLayoutManager(new LinearLayoutManager(getContext()));
-        recycler.setAdapter(new ExerciseProgressAdapter(entries, settingsManager));
+            RecyclerView recycler = view.findViewById(R.id.recycler_progress_entries);
+            recycler.setLayoutManager(new LinearLayoutManager(getContext()));
+            recycler.setAdapter(new ExerciseProgressAdapter(entries, settingsManager));
         
-        TextView summary = view.findViewById(R.id.stats_exercise_summary);
-        if (entries.isEmpty()) summary.setText("Noch keine abgeschlossenen Sätze.");
-        else {
-            ExerciseProgressEntry latest = entries.get(0);
-            double record = 0;
-            for (ExerciseProgressEntry entry : entries) record = Math.max(record, entry.getMaxWeight());
-            String text = entries.size() + " Trainings dokumentiert" +
-                    "\nZuletzt: " + describe(latest, settingsManager);
-            if (entries.size() > 1) text += "\nDavor: " + describe(entries.get(1), settingsManager);
-            if (record > 0) text += "\nHöchstes dokumentiertes Gewicht: " + settingsManager.formatWeightDisplay(record);
-            summary.setText(text);
-        }
-        setupChart(view, entries, settingsManager);
+            TextView summary = view.findViewById(R.id.stats_exercise_summary);
+            if (entries.isEmpty()) summary.setText("Noch keine abgeschlossenen Sätze.");
+            else {
+                ExerciseProgressEntry latest = entries.get(0);
+                double record = 0;
+                for (ExerciseProgressEntry entry : entries) record = Math.max(record, entry.getMaxWeight());
+                String text = entries.size() + " Trainings dokumentiert" +
+                        "\nZuletzt: " + describe(latest, settingsManager);
+                if (entries.size() > 1) text += "\nDavor: " + describe(entries.get(1), settingsManager);
+                if (record > 0) text += "\nHöchstes dokumentiertes Gewicht: " + settingsManager.formatWeightDisplay(record);
+                summary.setText(text);
+            }
+            setupChart(view, entries, settingsManager);
+        });
     }
     
     private String describe(ExerciseProgressEntry entry, SettingsManager settings) {
@@ -153,9 +154,5 @@ public class StatsExerciseProgressFragment extends Fragment {
             label.setMaxLines(1);
             chartLabelsContainer.addView(label);
         }
-    }
-    @Override public void onDestroyView() {
-        if (repo != null) repo.close();
-        super.onDestroyView();
     }
 }

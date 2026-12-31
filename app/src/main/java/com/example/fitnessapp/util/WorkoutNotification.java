@@ -14,7 +14,6 @@ import androidx.core.content.ContextCompat;
 import com.example.fitnessapp.ActiveWorkoutActivity;
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.model.Session;
-import com.example.fitnessapp.storage.WorkoutRepository;
 
 /** Displays the persisted session state without keeping an Activity or service alive. */
 public final class WorkoutNotification {
@@ -23,14 +22,10 @@ public final class WorkoutNotification {
 
     private WorkoutNotification() { }
 
-    public static void refresh(Context context) {
-        WorkoutRepository repo = new WorkoutRepository(context);
-        try {
-            update(context, repo.getActiveSession());
-        } finally {
-            repo.close();
-        }
-    }
+
+
+
+
 
     public static void update(Context context, Session session) {
         NotificationManagerCompat manager = NotificationManagerCompat.from(context);

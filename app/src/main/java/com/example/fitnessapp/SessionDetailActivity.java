@@ -11,17 +11,15 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fitnessapp.adapter.SessionDetailExerciseAdapter;
-import com.example.fitnessapp.model.SessionExercise;
+import com.example.fitnessapp.storage.WorkoutRows;
 import com.example.fitnessapp.model.SessionSummary;
-import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.ui.WorkoutQuery;
 import com.example.fitnessapp.util.SettingsManager;
 import com.example.fitnessapp.util.TimeUtils;
 
-import java.util.List;
-
 public class SessionDetailActivity extends AppCompatActivity {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,50 +39,45 @@ public class SessionDetailActivity extends AppCompatActivity {
             return;
         }
 
-        repo = new WorkoutRepository(this);
-        
-        SessionSummary summary = repo.getSessionSummaryById(sessionId);
-        if (summary == null) {
-            finish();
-            return;
-        }
+        query = new WorkoutQuery(this, this);
 
-        TextView tvDate = findViewById(R.id.tv_detail_date);
-        TextView tvTime = findViewById(R.id.tv_detail_time);
-        TextView tvDuration = findViewById(R.id.tv_detail_duration);
-        TextView tvStats = findViewById(R.id.tv_detail_stats);
-        
-        long startMs = TimeUtils.parseTimeMs(summary.getStartTime());
-        long endMs = TimeUtils.parseTimeMs(summary.getEndTime());
-        
-        tvDate.setText(TimeUtils.formatDate(startMs));
-        
-        String timeStr = TimeUtils.formatTime(startMs);
-        if (endMs > 0) {
-            timeStr += " - " + TimeUtils.formatTime(endMs);
-        }
-        tvTime.setText(timeStr);
-        tvDuration.setText(TimeUtils.formatDuration(startMs, endMs));
-        
-        SettingsManager settingsManager = new SettingsManager(this);
-            
-        tvStats.setText(
-            summary.getExerciseCount() + " Übungen • " + 
-            summary.getCompletedSets() + " Sätze • " + 
-            SettingsManager.formatVolume(summary.getTotalVolume())
-        );
+        query.load(repo -> new android.util.Pair<>(repo.getSessionSummaryById(sessionId),
+                new WorkoutRows(repo, sessionId, false)), data -> {
+            SessionSummary summary = data.first;
+            if (summary == null) {
+                finish();
+                return;
+            }
 
-        RecyclerView recycler = findViewById(R.id.recycler_detail_exercises);
-        recycler.setLayoutManager(new LinearLayoutManager(this));
-        
-        List<SessionExercise> exercises = repo.getExercisesForSession(sessionId);
-        SessionDetailExerciseAdapter adapter = new SessionDetailExerciseAdapter(exercises, repo, settingsManager);
-        recycler.setAdapter(adapter);
-    }
+            TextView tvDate = findViewById(R.id.tv_detail_date);
+            TextView tvTime = findViewById(R.id.tv_detail_time);
+            TextView tvDuration = findViewById(R.id.tv_detail_duration);
+            TextView tvStats = findViewById(R.id.tv_detail_stats);
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (repo != null) repo.close();
+            long startMs = TimeUtils.parseTimeMs(summary.getStartTime());
+            long endMs = TimeUtils.parseTimeMs(summary.getEndTime());
+
+            tvDate.setText(TimeUtils.formatDate(startMs));
+
+            String timeStr = TimeUtils.formatTime(startMs);
+            if (endMs > 0) {
+                timeStr += " - " + TimeUtils.formatTime(endMs);
+            }
+            tvTime.setText(timeStr);
+            tvDuration.setText(TimeUtils.formatDuration(startMs, endMs));
+
+            SettingsManager settingsManager = new SettingsManager(this);
+
+            tvStats.setText(
+                summary.getExerciseCount() + " Übungen • " +
+                summary.getCompletedSets() + " Sätze • " +
+                SettingsManager.formatVolume(summary.getTotalVolume())
+            );
+
+            RecyclerView recycler = findViewById(R.id.recycler_detail_exercises);
+            recycler.setLayoutManager(new LinearLayoutManager(this));
+
+            recycler.setAdapter(new SessionDetailExerciseAdapter(data.second, settingsManager));
+        });
     }
 }

@@ -12,20 +12,22 @@ import com.example.fitnessapp.ui.TrainingFragment;
 import com.example.fitnessapp.ui.StatsFragment;
 import com.example.fitnessapp.ui.SettingsFragment;
 import com.example.fitnessapp.util.WorkoutNotification;
+import com.example.fitnessapp.ui.WorkoutQuery;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class MainActivity extends AppCompatActivity {
-
+    private WorkoutQuery query;
     @Override
     protected void onResume() {
         super.onResume();
-        WorkoutNotification.refresh(this);
+        query.load(repo -> repo.getActiveSession(), session -> WorkoutNotification.update(this, session));
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         setTheme(R.style.Theme_Fitnessapp);
         super.onCreate(savedInstanceState);
+        query = new WorkoutQuery(this, this);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 

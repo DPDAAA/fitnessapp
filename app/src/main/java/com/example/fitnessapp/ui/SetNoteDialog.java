@@ -10,9 +10,9 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.model.WorkoutSet;
-import com.example.fitnessapp.storage.WorkoutRepository;
 
 public class SetNoteDialog extends DialogFragment {
+    private WorkoutQuery query;
     public static final String RESULT_KEY = "set_note_saved";
     private EditText input;
 
@@ -28,6 +28,7 @@ public class SetNoteDialog extends DialogFragment {
 
     @NonNull @Override
     public Dialog onCreateDialog(Bundle savedInstanceState) {
+        query = new WorkoutQuery(requireContext(), this);
         input = new EditText(requireContext());
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -42,19 +43,23 @@ public class SetNoteDialog extends DialogFragment {
     @Override public void onStart() {
         super.onStart();
         ((AlertDialog) requireDialog()).getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            WorkoutRepository repo = new WorkoutRepository(requireContext());
-            try {
-                if (repo.updateWorkoutSetNote(requireArguments().getLong("set_id"), input.getText().toString().trim()) != 1) {
-                    Toast.makeText(requireContext(), R.string.set_note_error, Toast.LENGTH_LONG).show();
+            long setId = requireArguments().getLong("set_id");
+            String note = input.getText().toString().trim();
+            v.setEnabled(false);
+            Runnable failed = () -> {
+                v.setEnabled(true);
+                Toast.makeText(requireContext(), R.string.set_note_error, Toast.LENGTH_LONG).show();
+            };
+            query.run(repo -> repo.updateWorkoutSetNote(setId, note), updated -> {
+                if (updated != 1) {
+                    failed.run();
                     return;
                 }
-                getParentFragmentManager().setFragmentResult(RESULT_KEY, requireArguments());
-                dismiss();
-            } catch (android.database.SQLException e) {
-                Toast.makeText(requireContext(), R.string.set_note_error, Toast.LENGTH_LONG).show();
-            } finally {
-                repo.close();
-            }
+                Bundle result = new Bundle(requireArguments());
+                result.putString("note", note);
+                getParentFragmentManager().setFragmentResult(RESULT_KEY, result);
+                dismissAllowingStateLoss();
+            }, failed);
         });
     }
 

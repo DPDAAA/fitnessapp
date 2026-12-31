@@ -21,7 +21,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.example.fitnessapp.R;
-import com.example.fitnessapp.storage.WorkoutRepository;
+
 import com.example.fitnessapp.util.BackupManager;
 import com.example.fitnessapp.util.SettingsManager;
 import com.example.fitnessapp.util.TimeUtils;
@@ -32,7 +32,7 @@ import java.io.OutputStream;
 public class SettingsFragment extends Fragment {
     
     private SettingsManager settingsManager;
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     private ExecutorService worker;
     private final Handler main = new Handler(Looper.getMainLooper());
     private AlertDialog confirmation;
@@ -59,7 +59,7 @@ public class SettingsFragment extends Fragment {
         version.setText(getString(R.string.app_version, getString(R.string.brand_badge),
                 BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
         settingsManager = new SettingsManager(requireContext());
-        repo = new WorkoutRepository(requireContext());
+        query = new WorkoutQuery(requireContext(), getViewLifecycleOwner());
         worker = Executors.newSingleThreadExecutor();
         
         SwitchMaterial switchScreenOn = view.findViewById(R.id.switch_screen_on);
@@ -71,19 +71,23 @@ public class SettingsFragment extends Fragment {
         });
         
         view.findViewById(R.id.btn_backup_create).setOnClickListener(v -> {
-            if (repo.getActiveSession() != null) {
-                Toast.makeText(getContext(), "Bitte beende zuerst das aktive Training.", Toast.LENGTH_LONG).show();
-                return;
-            }
-            createBackupLauncher.launch("fitnessapp_backup.zip");
+            query.load(repo -> repo.getActiveSession() != null, active -> {
+                if (active) {
+                    Toast.makeText(getContext(), "Bitte beende zuerst das aktive Training.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                createBackupLauncher.launch("fitnessapp_backup.zip");
+            });
         });
 
         view.findViewById(R.id.btn_backup_restore).setOnClickListener(v -> {
-            if (repo.getActiveSession() != null) {
-                Toast.makeText(getContext(), "Bitte beende zuerst das aktive Training.", Toast.LENGTH_LONG).show();
-                return;
-            }
-            restoreBackupLauncher.launch(new String[]{"application/zip", "application/octet-stream"});
+            query.load(repo -> repo.getActiveSession() != null, active -> {
+                if (active) {
+                    Toast.makeText(getContext(), "Bitte beende zuerst das aktive Training.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                restoreBackupLauncher.launch(new String[]{"application/zip", "application/octet-stream"});
+            });
         });
         
         return view;
@@ -173,7 +177,7 @@ public class SettingsFragment extends Fragment {
         if (confirmation != null) confirmation.dismiss();
         confirmation = null;
         worker.shutdown();
-        repo.close();
+
         super.onDestroyView();
     }
 }

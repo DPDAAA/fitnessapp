@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageButton;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -18,7 +17,7 @@ import com.example.fitnessapp.SessionDetailActivity;
 import com.example.fitnessapp.adapter.CalendarAdapter;
 import com.example.fitnessapp.model.CalendarDay;
 import com.example.fitnessapp.model.SessionSummary;
-import com.example.fitnessapp.storage.WorkoutRepository;
+
 import com.example.fitnessapp.util.TimeUtils;
 
 import java.util.ArrayList;
@@ -27,7 +26,7 @@ import java.util.List;
 
 public class StatsHistoryFragment extends Fragment {
     
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     private RecyclerView recycler;
     private CalendarAdapter adapter;
     private TextView tvMonthYear;
@@ -38,7 +37,8 @@ public class StatsHistoryFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_stats_history, container, false);
         
-        repo = new WorkoutRepository(requireContext());
+        query = new WorkoutQuery(requireContext(), getViewLifecycleOwner());
+        adapter = null;
         recycler = view.findViewById(R.id.recycler_calendar);
         tvMonthYear = view.findViewById(R.id.tv_month_year);
         
@@ -82,16 +82,17 @@ public class StatsHistoryFragment extends Fragment {
         long endOfMonthMs = endCal.getTimeInMillis();
         
         // Fetch all completed sessions for this month from DB (using new efficient method)
-        List<SessionSummary> monthSessions = repo.getCompletedSessionsForTimeRange(startOfMonthMs, endOfMonthMs);
+        query.load(repo -> repo.getCompletedSessionsForTimeRange(startOfMonthMs, endOfMonthMs), monthSessions -> {
         
-        List<CalendarDay> calendarDays = buildCalendarGrid(currentDisplayMonth, monthSessions);
+            List<CalendarDay> calendarDays = buildCalendarGrid(currentDisplayMonth, monthSessions);
         
-        if (adapter == null) {
-            adapter = new CalendarAdapter(calendarDays, this::onDayClicked);
-            recycler.setAdapter(adapter);
-        } else {
-            adapter.updateData(calendarDays);
-        }
+            if (adapter == null) {
+                adapter = new CalendarAdapter(calendarDays, this::onDayClicked);
+                recycler.setAdapter(adapter);
+            } else {
+                adapter.updateData(calendarDays);
+            }
+        });
     }
     
     private void updateMonthLabel() {

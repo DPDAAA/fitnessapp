@@ -31,6 +31,9 @@ import android.view.WindowManager;
 
 import com.example.fitnessapp.adapter.ActiveExerciseAdapter;
 import com.example.fitnessapp.model.Session;
+import com.example.fitnessapp.model.Exercise;
+import com.example.fitnessapp.storage.WorkoutRows;
+import com.example.fitnessapp.ui.WorkoutQuery;
 import com.example.fitnessapp.model.SessionExercise;
 import com.example.fitnessapp.storage.WorkoutRepository;
 import com.example.fitnessapp.util.SettingsManager;
@@ -41,7 +44,7 @@ import java.util.List;
 
 public class ActiveWorkoutActivity extends AppCompatActivity {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     private Session session;
     private RecyclerView recycler;
     private ActiveExerciseAdapter adapter;
@@ -51,7 +54,7 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<String> notificationPermissionLauncher = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
-                WorkoutNotification.refresh(this);
+                if (session != null) WorkoutNotification.update(this, session);
                 if (!granted) Toast.makeText(this, R.string.workout_notification_denied, Toast.LENGTH_LONG).show();
             });
 
@@ -79,20 +82,21 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                 if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                     long exerciseId = result.getData().getLongExtra("EXERCISE_ID", -1);
                     if (exerciseId != -1) {
-                        // Normally we would query the Exercise to get name/muscle, 
-                        // but since we only get ID here, let's fetch it.
-                        com.example.fitnessapp.model.Exercise ex = null;
-                        for(com.example.fitnessapp.model.Exercise e : repo.getAllExercises()) {
-                            if (e.getId() == exerciseId) { ex = e; break; }
-                        }
-                        if (ex != null) {
-                            if (repo.appendSessionExercise(session.getId(), exerciseId, ex.getName(), ex.getMuscleGroup()) > 0) {
-                                loadExercises();
-                                recycler.scrollToPosition(adapter.getItemCount() - 1);
-                            } else {
-                                Toast.makeText(this, "Übung konnte nicht hinzugefügt werden.", Toast.LENGTH_SHORT).show();
+                        setBusy(true);
+                        query.run(repo -> {
+                            Session current = repo.getActiveSession();
+                            if (current == null) return -1L;
+                            for (Exercise ex : repo.getAllExercises()) {
+                                if (ex.getId() == exerciseId) {
+                                    return repo.appendSessionExercise(current.getId(), exerciseId,
+                                            ex.getName(), ex.getMuscleGroup());
+                                }
                             }
-                        }
+                            return -1L;
+                        }, id -> {
+                            if (id > 0) loadExercises(true);
+                            else reloadAfterError();
+                        }, this::reloadAfterError);
                     }
                 }
             }
@@ -112,34 +116,25 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
             return insets;
         });
 
-        repo = new WorkoutRepository(this);
-        session = repo.getActiveSession();
+        query = new WorkoutQuery(this, this);
 
-        if (session == null) {
-            WorkoutNotification.update(this, null);
-            Toast.makeText(this, "Keine aktive Session gefunden", Toast.LENGTH_SHORT).show();
-            finish();
-            return;
-        }
-        
         settingsManager = new SettingsManager(this);
 
         if (settingsManager.isKeepScreenOnEnabled()) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
 
-        WorkoutPreset preset = session.getPresetId() == null ? null : repo.getPresetById(session.getPresetId());
-        TextView title = findViewById(R.id.workout_name);
-        title.setText(preset == null ? getString(R.string.active_free) : preset.getName());
         tvDuration = findViewById(R.id.tv_workout_duration);
         recycler = findViewById(R.id.recycler_active_exercises);
         recycler.setLayoutManager(new LinearLayoutManager(this));
         
         getSupportFragmentManager().setFragmentResultListener(SetNoteDialog.RESULT_KEY, this,
-                (key, result) -> adapter.refreshExercise(result.getLong("exercise_id")));
-        loadExercises();
+                (key, result) -> {
+                    if (adapter != null) adapter.updateNote(result.getLong("exercise_id"),
+                            result.getLong("set_id"), result.getString("note"));
+                });
         setupDragAndDrop();
-        requestNotificationPermission();
+        loadExercises(false);
 
         findViewById(R.id.btn_add_exercise).setOnClickListener(v -> {
             Intent intent = new Intent(this, SelectExerciseActivity.class);
@@ -150,13 +145,20 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
             new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Training beenden?")
                 .setPositiveButton("Beenden", (d, w) -> {
-            if (repo.completeSession(session.getId(), String.valueOf(System.currentTimeMillis())) == 1) {
-                WorkoutNotification.update(this, null);
-                finish();
-            } else {
-                Toast.makeText(this, R.string.workout_finish_failed, Toast.LENGTH_LONG).show();
-            }
-        })
+                    long sessionId = session.getId();
+                    String end = String.valueOf(System.currentTimeMillis());
+                    setBusy(true);
+                    query.run(repo -> repo.completeSession(sessionId, end), updated -> {
+                        if (updated == 1) {
+                            WorkoutNotification.update(this, null);
+                            finish();
+                        } else {
+                            setBusy(false);
+                            Toast.makeText(this, R.string.workout_finish_failed, Toast.LENGTH_LONG).show();
+                        }
+                    }, () -> { setBusy(false); query.showError(); });
+                })
+
                 .setNegativeButton("Abbrechen", null)
                 .show();
         });
@@ -169,16 +171,62 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
         });
     }
 
-    private void loadExercises() {
-        List<SessionExercise> list = repo.getExercisesForSession(session.getId());
-        adapter = new ActiveExerciseAdapter(list, repo, this::updateProgress, set ->
-                SetNoteDialog.newInstance(set).show(getSupportFragmentManager(), "set_note"));
-        recycler.setAdapter(adapter);
-        updateProgress();
+    private static final class ActiveData {
+        final Session session;
+        final WorkoutPreset preset;
+        final WorkoutRows rows;
+
+        ActiveData(WorkoutRepository repo, Session current) {
+            session = current;
+            preset = current.getPresetId() == null ? null : repo.getPresetById(current.getPresetId());
+            rows = new WorkoutRows(repo, current.getId(), true);
+        }
+    }
+
+    private void setBusy(boolean busy) {
+        findViewById(R.id.btn_finish_workout).setEnabled(!busy);
+        findViewById(R.id.btn_add_exercise).setEnabled(!busy);
+        recycler.setVisibility(busy ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void reloadAfterError() {
+        query.showError();
+        loadExercises(false);
+    }
+
+    private void loadExercises(boolean scrollToEnd) {
+        setBusy(true);
+        query.load(repo -> {
+            Session current = repo.getActiveSession();
+            return current == null ? null : new ActiveData(repo, current);
+        }, data -> {
+            if (data == null) {
+                WorkoutNotification.update(this, null);
+                finish();
+                return;
+            }
+            session = data.session;
+            WorkoutNotification.update(this, session);
+            TextView title = findViewById(R.id.workout_name);
+            title.setText(data.preset == null ? getString(R.string.active_free) : data.preset.getName());
+            adapter = new ActiveExerciseAdapter(data.rows, query, this::updateProgress, () -> {
+                Toast.makeText(this, R.string.active_error, Toast.LENGTH_SHORT).show();
+                loadExercises(false);
+            }, set -> {
+                if (!getSupportFragmentManager().isStateSaved()) {
+                    SetNoteDialog.newInstance(set).show(getSupportFragmentManager(), "set_note");
+                }
+            });
+            recycler.setAdapter(adapter);
+            setBusy(false);
+            updateProgress();
+            if (scrollToEnd && adapter.getItemCount() > 0) recycler.scrollToPosition(adapter.getItemCount() - 1);
+            requestNotificationPermission();
+        }, () -> { query.showError(); finish(); });
     }
 
     private void updateProgress() {
-        int count = repo.countCompletedSets(session.getId());
+        int count = adapter.completedCount();
         TextView progress = findViewById(R.id.workout_progress);
         progress.setText(getResources().getQuantityString(R.plurals.active_sets, count, count));
         findViewById(R.id.workout_empty).setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
@@ -208,10 +256,16 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
             @Override
             public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
                 super.clearView(recyclerView, viewHolder);
-                if (!repo.saveSessionOrder(session.getId(), adapter.getExercises())) {
-                    Toast.makeText(ActiveWorkoutActivity.this, "Reihenfolge konnte nicht gespeichert werden.", Toast.LENGTH_SHORT).show();
-                    loadExercises();
+                if (adapter == null || session == null) return;
+                long sessionId = session.getId();
+                List<SessionExercise> order = new java.util.ArrayList<>();
+                for (SessionExercise ex : adapter.getExercises()) {
+                    order.add(new SessionExercise(ex.getId(), sessionId, ex.getExerciseId(),
+                            ex.getName(), ex.getMuscleGroup(), -1));
                 }
+                query.run(repo -> repo.saveSessionOrder(sessionId, order), saved -> {
+                    if (!saved) reloadAfterError();
+                }, ActiveWorkoutActivity.this::reloadAfterError);
             }
         };
         new ItemTouchHelper(callback).attachToRecyclerView(recycler);
@@ -220,12 +274,12 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        session = repo.getActiveSession();
-        WorkoutNotification.update(this, session);
-        if (session == null) {
-            finish();
-            return;
+        if (session != null) {
+            query.run(repo -> repo.getActiveSession(), current -> {
+                if (current == null || current.getId() != session.getId()) finish();
+            });
         }
+
         timerHandler.post(durationRunnable);
     }
 
@@ -235,9 +289,4 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
         timerHandler.removeCallbacks(durationRunnable);
     }
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (repo != null) repo.close();
-    }
 }

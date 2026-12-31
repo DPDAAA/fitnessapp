@@ -21,14 +21,13 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.fitnessapp.adapter.PresetExerciseAdapter;
 import com.example.fitnessapp.model.PresetExercise;
 import com.example.fitnessapp.ui.ExerciseEditorDialog;
-import com.example.fitnessapp.model.WorkoutPreset;
-import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.ui.WorkoutQuery;
 
 import java.util.List;
 
 public class PresetDetailActivity extends AppCompatActivity {
 
-    private WorkoutRepository repo;
+    private WorkoutQuery query;
     private long presetId;
     private TextView tvName;
     private RecyclerView recycler;
@@ -40,11 +39,10 @@ public class PresetDetailActivity extends AppCompatActivity {
                 if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                     long exerciseId = result.getData().getLongExtra("EXERCISE_ID", -1);
                     if (exerciseId != -1) {
-                        if (repo.appendPresetExercise(presetId, exerciseId) > 0) {
-                            loadExercises();
-                        } else {
-                            Toast.makeText(this, "Übung konnte nicht hinzugefügt werden.", Toast.LENGTH_SHORT).show();
-                        }
+                        query.run(repo -> repo.appendPresetExercise(presetId, exerciseId), id -> {
+                            if (id > 0) loadExercises();
+                            else query.showError();
+                        });
                     }
                 }
             }
@@ -68,7 +66,7 @@ public class PresetDetailActivity extends AppCompatActivity {
             return;
         }
 
-        repo = new WorkoutRepository(this);
+        query = new WorkoutQuery(this, this);
         tvName = findViewById(R.id.tv_preset_name);
         recycler = findViewById(R.id.recycler_preset_exercises);
         recycler.setLayoutManager(new LinearLayoutManager(this));
@@ -85,11 +83,10 @@ public class PresetDetailActivity extends AppCompatActivity {
                     .setTitle("Preset löschen")
                     .setMessage("Möchtest du dieses Preset wirklich löschen? Historische Trainings bleiben erhalten.")
                     .setPositiveButton("Löschen", (d, w) -> {
-                        if (repo.deletePreset(presetId)) {
-                            finish();
-                        } else {
-                            Toast.makeText(this, "Preset konnte nicht gelöscht werden.", Toast.LENGTH_SHORT).show();
-                        }
+                        query.run(repo -> repo.deletePreset(presetId), deleted -> {
+                            if (deleted) finish();
+                            else query.showError();
+                        });
                     })
                     .setNegativeButton("Abbrechen", null)
                     .show();
@@ -101,45 +98,48 @@ public class PresetDetailActivity extends AppCompatActivity {
         });
 
         findViewById(R.id.btn_start_workout).setOnClickListener(v -> {
-            long sessionId = repo.startSession(presetId, String.valueOf(System.currentTimeMillis()));
-            if (sessionId == -1) {
-                Toast.makeText(this, repo.getActiveSession() != null
-                        ? "Es läuft bereits ein Training!" : "Training konnte nicht gestartet werden.", Toast.LENGTH_SHORT).show();
-            } else {
+            v.setEnabled(false);
+            query.run(repo -> repo.startSession(presetId, String.valueOf(System.currentTimeMillis())), id -> {
+                v.setEnabled(true);
+                if (id <= 0) {
+                    Toast.makeText(this, "Start fehlgeschlagen. Läuft bereits ein Training?", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 startActivity(new Intent(this, ActiveWorkoutActivity.class));
                 finish();
-            }
+            }, () -> { v.setEnabled(true); query.showError(); });
         });
         
         setupDragAndDrop();
     }
 
     private void loadPresetInfo() {
-        WorkoutPreset preset = repo.getPresetById(presetId);
-        if (preset != null) {
-            tvName.setText(preset.getName());
-        }
+        query.run(repo -> repo.getPresetById(presetId), preset -> {
+            if (preset != null) {
+                tvName.setText(preset.getName());
+            }
+        });
     }
 
     private void loadExercises() {
-        List<PresetExercise> exercises = repo.getExercisesForPreset(presetId);
-        adapter = new PresetExerciseAdapter(exercises, new PresetExerciseAdapter.OnItemInteractionListener() {
-            @Override
-            public void onEditClick(PresetExercise pe) {
-                ExerciseEditorDialog.newInstance(pe.getExerciseId(), pe.getName(), pe.getMuscleGroup())
-                        .show(getSupportFragmentManager(), "exercise_editor");
-            }
-
-            @Override
-            public void onDeleteClick(PresetExercise pe, int position) {
-                if (repo.deletePresetExercise(pe.getId())) {
-                    adapter.removeExercise(position);
-                } else {
-                    Toast.makeText(PresetDetailActivity.this, "Übung konnte nicht gelöscht werden.", Toast.LENGTH_SHORT).show();
+        query.load(repo -> repo.getExercisesForPreset(presetId), exercises -> {
+            adapter = new PresetExerciseAdapter(exercises, new PresetExerciseAdapter.OnItemInteractionListener() {
+                @Override
+                public void onEditClick(PresetExercise pe) {
+                    ExerciseEditorDialog.newInstance(pe.getExerciseId(), pe.getName(), pe.getMuscleGroup())
+                            .show(getSupportFragmentManager(), "exercise_editor");
                 }
-            }
+
+                @Override
+                public void onDeleteClick(PresetExercise pe, int position) {
+                    query.run(repo -> repo.deletePresetExercise(pe.getId()), deleted -> {
+                        if (deleted) loadExercises();
+                        else query.showError();
+                    });
+                }
+            });
+            recycler.setAdapter(adapter);
         });
-        recycler.setAdapter(adapter);
     }
     
     private void setupDragAndDrop() {
@@ -158,10 +158,16 @@ public class PresetDetailActivity extends AppCompatActivity {
             @Override
             public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
                 super.clearView(recyclerView, viewHolder);
-                if (!repo.savePresetOrder(presetId, adapter.getExercises())) {
-                    Toast.makeText(PresetDetailActivity.this, "Reihenfolge konnte nicht gespeichert werden.", Toast.LENGTH_SHORT).show();
-                    loadExercises();
+                List<PresetExercise> order = new java.util.ArrayList<>();
+                for (PresetExercise ex : adapter.getExercises()) {
+                    order.add(new PresetExercise(ex.getId(), presetId, ex.getExerciseId(), -1, ex.getName(), ex.getMuscleGroup()));
                 }
+                query.run(repo -> repo.savePresetOrder(presetId, order), saved -> {
+                    if (!saved) {
+                        query.showError();
+                        loadExercises();
+                    }
+                }, () -> { query.showError(); loadExercises(); });
             }
         };
         new ItemTouchHelper(callback).attachToRecyclerView(recycler);
@@ -177,17 +183,15 @@ public class PresetDetailActivity extends AppCompatActivity {
                 .setPositiveButton("Speichern", (dialog, which) -> {
                     String newName = input.getText().toString().trim();
                     if (!newName.isEmpty()) {
-                        repo.updatePresetName(presetId, newName);
-                        loadPresetInfo();
+                        query.run(repo -> {
+                            repo.updatePresetName(presetId, newName);
+                            return repo.getPresetById(presetId);
+                        }, preset -> {
+                            if (preset != null) tvName.setText(preset.getName());
+                        });
                     }
                 })
                 .setNegativeButton("Abbrechen", null)
                 .show();
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (repo != null) repo.close();
     }
 }

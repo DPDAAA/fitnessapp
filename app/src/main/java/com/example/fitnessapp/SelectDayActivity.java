@@ -14,14 +14,11 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.fitnessapp.adapter.DayAdapter;
 import com.example.fitnessapp.model.TrainingDay;
-import com.example.fitnessapp.storage.WorkoutRepository;
-
-import java.util.List;
+import com.example.fitnessapp.ui.WorkoutQuery;
 
 public class SelectDayActivity extends AppCompatActivity {
 
-    private WorkoutRepository repository;
-    private List<TrainingDay> days;
+    private WorkoutQuery query;
     private DayAdapter adapter;
     private RecyclerView recyclerDays;
 
@@ -37,7 +34,7 @@ public class SelectDayActivity extends AppCompatActivity {
             return insets;
         });
 
-        repository = new WorkoutRepository(this);
+        query = new WorkoutQuery(this, this);
         recyclerDays = findViewById(R.id.recycler_days);
         recyclerDays.setLayoutManager(new LinearLayoutManager(this));
 
@@ -56,24 +53,19 @@ public class SelectDayActivity extends AppCompatActivity {
     }
 
     private void loadDays() {
-        days = repository.getAllDays();
-        adapter = new DayAdapter(days, new DayAdapter.OnDayClickListener() {
-            @Override
-            public void onDayClick(TrainingDay day) {
-                // visual selection handled in adapter
-            }
+        query.load(repo -> repo.getAllDays(), days -> {
+            adapter = new DayAdapter(days, new DayAdapter.OnDayClickListener() {
+                @Override
+                public void onDayClick(TrainingDay day) {
+                    // visual selection handled in adapter
+                }
 
-            @Override
-            public void onRestToggled(TrainingDay day, boolean isRest) {
-                repository.updateTrainingDay(day);
-            }
+                @Override
+                public void onRestToggled(TrainingDay day, boolean isRest) {
+                    query.run(repo -> { repo.updateTrainingDay(day); return null; }, ignored -> {});
+                }
+            });
+            recyclerDays.setAdapter(adapter);
         });
-        recyclerDays.setAdapter(adapter);
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        repository.close();
     }
 }

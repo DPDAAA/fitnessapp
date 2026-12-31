@@ -18,7 +18,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.model.SessionExercise;
 import com.example.fitnessapp.model.WorkoutSet;
-import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.ui.WorkoutQuery;
+import com.example.fitnessapp.ui.SetWriter;
+import com.example.fitnessapp.storage.WorkoutRows;
+import java.util.IdentityHashMap;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Toast;
 import androidx.core.view.WindowInsetsCompat;
@@ -30,12 +33,18 @@ import java.util.List;
 public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAdapter.ExerciseViewHolder> {
 
     private List<SessionExercise> exercises;
-    private WorkoutRepository repo;
-    private final Runnable onProgress;
-    private java.util.function.Consumer<WorkoutSet> onNoteClick;
-    public ActiveExerciseAdapter(List<SessionExercise> exercises, WorkoutRepository repo, Runnable onProgress, java.util.function.Consumer<WorkoutSet> onNoteClick) {
-        this.exercises = exercises;
-        this.repo = repo;
+    private final WorkoutRows rows;
+    private final WorkoutQuery query;
+    private final Runnable onProgress, reloadAfterError;
+    private final IdentityHashMap<WorkoutSet, SetWriter> writers = new IdentityHashMap<>();
+    private final java.util.function.Consumer<WorkoutSet> onNoteClick;
+
+    public ActiveExerciseAdapter(WorkoutRows rows, WorkoutQuery query, Runnable onProgress,
+                                 Runnable reloadAfterError, java.util.function.Consumer<WorkoutSet> onNoteClick) {
+        this.exercises = rows.exercises;
+        this.rows = rows;
+        this.query = query;
+        this.reloadAfterError = reloadAfterError;
         this.onProgress = onProgress;
         this.onNoteClick = onNoteClick;
     }
@@ -57,7 +66,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
         holder.tvName.setText(exercise.getName());
         holder.tvMuscle.setText(exercise.getMuscleGroup());
         
-        List<WorkoutSet> previousSets = repo.getPreviousSetsForExercise(exercise.getExerciseId(), exercise.getName());
+        List<WorkoutSet> previousSets = rows.previous.get(exercise.getId());
         View label = holder.itemView.findViewById(R.id.previous_label);
         label.setOnClickListener(v -> Toast.makeText(v.getContext(), R.string.active_hint, Toast.LENGTH_SHORT).show());
         holder.btnDelete.setOnClickListener(v -> {
@@ -65,43 +74,49 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
                 .setTitle("Übung löschen")
                 .setMessage("Diese Übung inkl. aller bereits eingetragenen Sätze löschen?")
                 .setPositiveButton("Löschen", (d, w) -> {
-                    int pos = holder.getAdapterPosition();
-                    if (pos != RecyclerView.NO_POSITION) {
-                        if (!repo.deleteSessionExercise(exercise.getId())) {
-                            Toast.makeText(v.getContext(), "Übung konnte nicht gelöscht werden.", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
+                    query.run(repo -> repo.deleteSessionExercise(exercise.getId()), deleted -> {
+                        if (!deleted) { query.showError(); return; }
+                        int pos = exercises.indexOf(exercise);
+                        if (pos < 0) return;
                         exercises.remove(pos);
+                        rows.sets.remove(exercise.getId());
                         for (int i = 0; i < exercises.size(); i++) exercises.get(i).setOrderIndex(i);
                         notifyItemRemoved(pos);
                         onProgress.run();
-                    }
+                    });
                 })
                 .setNegativeButton("Abbrechen", null)
                 .show();
         });
         
-        List<WorkoutSet> sets = repo.getSetsForSessionExercise(exercise.getId());
+        List<WorkoutSet> sets = rows.sets.get(exercise.getId());
         // A blank first row should never create a database record just by scrolling.
         if (sets.isEmpty()) sets.add(new WorkoutSet(exercise.getId(), 1, null, null, false));
         holder.setsContainer.removeAllViews();
         for (WorkoutSet set : sets) {
             addRow(holder, set, previousSets);
         }
+        holder.btnAddSet.setEnabled(true);
         holder.btnAddSet.setText(R.string.active_new_set);
-        if (sets.get(0).getId() == 0) {
+        if (isBlank(sets.get(0))) {
             int count = previousSets.size();
             holder.btnAddSet.setText(count == 0 ? holder.itemView.getResources().getString(R.string.active_first)
                     : holder.itemView.getResources().getQuantityString(R.plurals.active_copy_all, count, count));
         }
         holder.btnAddSet.setOnClickListener(v -> {
             WorkoutSet last = sets.get(sets.size() - 1);
-            if (last.getId() == 0) {
+            if (isBlank(last)) {
                 if (!previousSets.isEmpty()) {
-                    if (!repo.copyPreviousSets(exercise.getId(), previousSets)) {
-                        Toast.makeText(v.getContext(), R.string.active_error, Toast.LENGTH_SHORT).show();
-                    }
-                    refreshExercise(exercise.getId());
+                    v.setEnabled(false);
+                    query.run(repo -> {
+                        if (!repo.copyPreviousSets(exercise.getId(), previousSets)) return null;
+                        return repo.getSetsForSessionExercise(exercise.getId());
+                    }, copied -> {
+                        v.setEnabled(true);
+                        if (copied == null) { reloadAfterError.run(); return; }
+                        rows.sets.put(exercise.getId(), copied);
+                        refreshExercise(exercise.getId());
+                    }, reloadAfterError);
                     return;
                 }
                 EditText weight = holder.setsContainer.findViewById(R.id.edit_weight);
@@ -110,7 +125,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
                 return;
             }
             WorkoutSet next = new WorkoutSet(exercise.getId(), sets.size() + 1, last.getReps(), last.getWeight(), false);
-            if (!save(next, v)) return;
+            save(next, null);
             sets.add(next);
             addRow(holder, next, previousSets);
         });
@@ -125,18 +140,28 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
         }
     }
 
-    private boolean save(WorkoutSet set, View view) {
-        if (set.getId() == 0) {
-            long id = repo.insertWorkoutSet(set);
-            if (id > 0) {
-                set.setId(id);
-                return true;
-            }
-        } else if (repo.updateWorkoutSet(set) == 1) {
-            return true;
+    public int completedCount() {
+        int count = 0;
+        for (List<WorkoutSet> sets : rows.sets.values()) {
+            for (WorkoutSet set : sets) if (set.isCompleted()) count++;
         }
-        Toast.makeText(view.getContext(), R.string.active_error, Toast.LENGTH_SHORT).show();
-        return false;
+        return count;
+    }
+
+    public void updateNote(long exerciseId, long id, String note) {
+        List<WorkoutSet> sets = rows.sets.get(exerciseId);
+        if (sets == null) return;
+        for (WorkoutSet set : sets) if (set.getId() == id) set.setNote(note);
+        refreshExercise(exerciseId);
+    }
+
+    private boolean isBlank(WorkoutSet set) {
+        return set.getId() == 0 && !writers.containsKey(set);
+    }
+
+    private void save(WorkoutSet set, Runnable afterSave) {
+        SetWriter writer = writers.computeIfAbsent(set, row -> new SetWriter(query, row.getId()));
+        writer.save(set, afterSave, reloadAfterError);
     }
 
     private static String weightText(Double weight) {
@@ -158,10 +183,9 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
         note.setContentDescription(row.getContext().getString(
                 set.getNote().isEmpty() ? R.string.set_note_add : R.string.set_note_edit));
         note.setOnClickListener(v -> {
-            if (set.getId() > 0 || save(set, row)) {
-                holder.btnAddSet.setText(R.string.active_new_set);
-                onNoteClick.accept(set);
-            }
+            holder.btnAddSet.setText(R.string.active_new_set);
+            if (set.getId() > 0) onNoteClick.accept(set);
+            else save(set, () -> onNoteClick.accept(set));
         });
 
         SetInput input = new SetInput(set, weight, reps, holder.btnAddSet);
@@ -227,12 +251,16 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
             new AlertDialog.Builder(v.getContext(), android.R.style.Theme_Material_Dialog_Alert)
                     .setTitle(R.string.active_delete)
                     .setPositiveButton("Löschen", (dialog, which) -> {
-                        if (!repo.deleteWorkoutSet(set.getId())) {
-                            Toast.makeText(v.getContext(), "Satz konnte nicht gelöscht werden.", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        refreshExercise(set.getSessionExerciseId());
-                        onProgress.run();
+                        query.run(repo -> repo.deleteWorkoutSet(set.getId()), deleted -> {
+                            if (!deleted) { query.showError(); return; }
+                            List<WorkoutSet> remaining = rows.sets.get(set.getSessionExerciseId());
+                            if (remaining == null) return;
+                            remaining.remove(set);
+                            writers.remove(set);
+                            for (int i = 0; i < remaining.size(); i++) remaining.get(i).setSetNumber(i + 1);
+                            refreshExercise(set.getSessionExerciseId());
+                            onProgress.run();
+                        });
                     })
                     .setNegativeButton(android.R.string.cancel, null).show();
             return true;
@@ -279,7 +307,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
                 set.setWeight(value);
                 set.setReps(repetitions);
                 boolean firstEdit = set.getId() == 0;
-                if (!save(set, weight)) return false;
+                save(set, null);
                 if (firstEdit) addButton.setText(R.string.active_new_set);
                 return true;
             } catch (NumberFormatException e) {
