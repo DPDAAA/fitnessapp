@@ -20,55 +20,9 @@ public class WorkoutRepository implements AutoCloseable {
     private WorkoutDbHelper dbHelper;
     private SQLiteDatabase db;
 
-    private static boolean timestampsNormalized = false;
-
     public WorkoutRepository(Context context) {
         dbHelper = new WorkoutDbHelper(context);
         db = dbHelper.getWritableDatabase();
-        if (!timestampsNormalized) {
-            normalizeTimestamps();
-            timestampsNormalized = true;
-        }
-    }
-
-    /**
-     * Fixes the V2 migration issue where old string timestamps like "2023-10-25 14:30"
-     * prevent CAST(start_time AS INTEGER) from working in V3 queries.
-     */
-    private void normalizeTimestamps() {
-        Cursor cursor = db.rawQuery("SELECT id, start_time, end_time FROM " + WorkoutDbHelper.TABLE_SESSION + 
-                                    " WHERE start_time LIKE '%-%' OR end_time LIKE '%-%'", null);
-        if (cursor.getCount() == 0) {
-            cursor.close();
-            return;
-        }
-
-        db.beginTransaction();
-        try {
-            while(cursor.moveToNext()) {
-                long id = cursor.getLong(0);
-                String start = cursor.getString(1);
-                String end = cursor.getString(2);
-
-                ContentValues cv = new ContentValues();
-                if (start != null && start.contains("-")) {
-                    long startMs = TimeUtils.parseTimeMs(start);
-                    if (startMs > 0) cv.put(WorkoutDbHelper.COL_SESSION_START, String.valueOf(startMs));
-                }
-                if (end != null && end.contains("-")) {
-                    long endMs = TimeUtils.parseTimeMs(end);
-                    if (endMs > 0) cv.put(WorkoutDbHelper.COL_SESSION_END, String.valueOf(endMs));
-                }
-
-                if (cv.size() > 0) {
-                    db.update(WorkoutDbHelper.TABLE_SESSION, cv, "id = ?", new String[]{String.valueOf(id)});
-                }
-            }
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
-            cursor.close();
-        }
     }
 
     /** A positive row ID or affected row count commits the entire operation. */

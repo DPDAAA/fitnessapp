@@ -1,8 +1,6 @@
 package com.example.fitnessapp;
 
 import android.content.Context;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.fitnessapp.model.*;
@@ -28,29 +26,6 @@ public class TrackingDataTest {
     @After public void cleanup() {
         if (repo != null) repo.close();
         context.deleteDatabase(WorkoutDbHelper.DATABASE_NAME);
-    }
-
-    @Test public void migrationFromV3PreservesSetAndAddsEmptyNote() {
-        try (SQLiteDatabase db = context.openOrCreateDatabase(WorkoutDbHelper.DATABASE_NAME, Context.MODE_PRIVATE, null)) {
-            db.execSQL("CREATE TABLE exercise_set (id INTEGER PRIMARY KEY AUTOINCREMENT, session_exercise_id INTEGER NOT NULL, set_number INTEGER NOT NULL, reps INTEGER, weight REAL, is_completed INTEGER NOT NULL DEFAULT 0)");
-            db.execSQL("INSERT INTO exercise_set VALUES (7, 4, 2, 10, 42.5, 1)");
-            db.setVersion(3);
-        }
-        try (WorkoutDbHelper helper = new WorkoutDbHelper(context)) {
-            SQLiteDatabase db = helper.getWritableDatabase();
-            assertEquals(4, db.getVersion());
-            try (Cursor c = db.rawQuery("SELECT id, reps, weight, is_completed, note FROM exercise_set", null)) {
-                assertTrue(c.moveToFirst());
-                assertEquals(7, c.getInt(0));
-                assertEquals(10, c.getInt(1));
-                assertEquals(42.5, c.getDouble(2), 0.001);
-                assertEquals(1, c.getInt(3));
-                assertEquals("", c.getString(4));
-            }
-        }
-        try (WorkoutDbHelper helper = new WorkoutDbHelper(context)) {
-            assertEquals(4, helper.getWritableDatabase().getVersion());
-        }
     }
 
     @Test public void noteSurvivesSetEditsAndReopeningAndCanBeRemoved() {

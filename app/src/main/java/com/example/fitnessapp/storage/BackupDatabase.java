@@ -46,7 +46,7 @@ public final class BackupDatabase {
     }
 
     public static void validate(SQLiteDatabase db, int declaredVersion) throws IOException {
-        if (declaredVersion != db.getVersion() || (declaredVersion != 3 && declaredVersion != 4)) {
+        if (declaredVersion != db.getVersion() || declaredVersion < 3 || declaredVersion > WorkoutDbHelper.DATABASE_VERSION) {
             throw new IOException("Inkompatible Datenbankversion.");
         }
         try (Cursor check = db.rawQuery("PRAGMA integrity_check", null)) {
@@ -127,6 +127,7 @@ public final class BackupDatabase {
                     }
                 }
             }
+            if (version < 5) WorkoutDbHelper.normalizeSessionTimes(target);
             checkRelations(target);
             target.setTransactionSuccessful();
         } finally {

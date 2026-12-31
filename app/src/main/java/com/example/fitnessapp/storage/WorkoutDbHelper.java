@@ -3,12 +3,16 @@ package com.example.fitnessapp.storage;
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
-import android.util.Log;
+import android.database.Cursor;
+import android.database.DatabaseUtils;
+import android.database.sqlite.SQLiteException;
+
+import com.example.fitnessapp.util.TimeUtils;
 
 public class WorkoutDbHelper extends SQLiteOpenHelper {
 
     public static final String DATABASE_NAME = "fitness_tracker.db";
-    public static final int DATABASE_VERSION = 4; // Satznotizen
+    public static final int DATABASE_VERSION = 5; // Normalize legacy session timestamps once per database.
 
     // === Table: exercise ===
     public static final String TABLE_EXERCISE = "exercise";
@@ -68,6 +72,10 @@ public class WorkoutDbHelper extends SQLiteOpenHelper {
                 + COL_EXERCISE_NAME + " TEXT NOT NULL, "
                 + COL_EXERCISE_MUSCLE + " TEXT NOT NULL);");
 
+        createWorkoutTables(db, true);
+    }
+
+    private static void createWorkoutTables(SQLiteDatabase db, boolean withNotes) {
         db.execSQL("CREATE TABLE " + TABLE_PRESET + " ("
                 + COL_PRESET_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + COL_PRESET_NAME + " TEXT NOT NULL, "
@@ -109,66 +117,96 @@ public class WorkoutDbHelper extends SQLiteOpenHelper {
                 + COL_SET_REPS + " INTEGER, "
                 + COL_SET_WEIGHT + " REAL, "
                 + COL_SET_COMPLETED + " INTEGER NOT NULL DEFAULT 0, "
-                + COL_SET_NOTE + " TEXT NOT NULL DEFAULT '', "
+                + (withNotes ? COL_SET_NOTE + " TEXT NOT NULL DEFAULT '', " : "")
                 + "FOREIGN KEY(" + COL_SET_SESSION_EX_ID + ") REFERENCES " + TABLE_SESSION_EX + "(" + COL_SESSION_EX_ID + ") ON DELETE CASCADE);");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        if (oldVersion < 3) {
-            db.beginTransaction();
-            try {
-                // 1. Alter exercise table
-                db.execSQL("ALTER TABLE exercise ADD COLUMN muscle_group TEXT NOT NULL DEFAULT 'Unknown';");
-
-                // 2. Create new tables
-                db.execSQL("CREATE TABLE workout_preset (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_at TEXT);");
-                
-                db.execSQL("CREATE TABLE preset_exercise (id INTEGER PRIMARY KEY AUTOINCREMENT, preset_id INTEGER NOT NULL, exercise_id INTEGER NOT NULL, order_index INTEGER NOT NULL, FOREIGN KEY(preset_id) REFERENCES workout_preset(id), FOREIGN KEY(exercise_id) REFERENCES exercise(id));");
-                
-                db.execSQL("CREATE TABLE workout_session (id INTEGER PRIMARY KEY AUTOINCREMENT, preset_id INTEGER, start_time TEXT, end_time TEXT, status INTEGER NOT NULL DEFAULT 1, FOREIGN KEY(preset_id) REFERENCES workout_preset(id) ON DELETE SET NULL);");
-                db.execSQL("CREATE UNIQUE INDEX idx_active_session ON workout_session (status) WHERE status = 0;");
-                
-                db.execSQL("CREATE TABLE session_exercise (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL, exercise_id INTEGER, name TEXT NOT NULL, muscle_group TEXT NOT NULL, order_index INTEGER NOT NULL, FOREIGN KEY(session_id) REFERENCES workout_session(id) ON DELETE CASCADE, FOREIGN KEY(exercise_id) REFERENCES exercise(id) ON DELETE SET NULL);");
-                
-                db.execSQL("CREATE TABLE exercise_set (id INTEGER PRIMARY KEY AUTOINCREMENT, session_exercise_id INTEGER NOT NULL, set_number INTEGER NOT NULL, reps INTEGER, weight REAL, is_completed INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(session_exercise_id) REFERENCES session_exercise(id) ON DELETE CASCADE);");
-
-                // 3. Migrate data
-                // Migrate exercises from plan_exercise if not exists
-                db.execSQL("INSERT INTO exercise (name, muscle_group) SELECT DISTINCT exercise_name, muscle_group FROM plan_exercise WHERE exercise_name NOT IN (SELECT name FROM exercise);");
-                
-                // Migrate training_day to workout_preset
-                db.execSQL("INSERT INTO workout_preset (id, name, created_at) SELECT id, day_name, CURRENT_TIMESTAMP FROM training_day WHERE is_rest = 0;");
-                
-                // Migrate preset_exercise with dynamic order_index mapping
-                db.execSQL("INSERT INTO preset_exercise (id, preset_id, exercise_id, order_index) SELECT p.id, p.day_id, e.id, (SELECT COUNT(*) FROM plan_exercise p2 WHERE p2.day_id = p.day_id AND p2.id <= p.id) FROM plan_exercise p JOIN exercise e ON p.exercise_name = e.name JOIN workout_preset wp ON p.day_id = wp.id;");
-                
-                // Migrate session to workout_session
-                db.execSQL("INSERT INTO workout_session (id, preset_id, start_time, end_time, status) SELECT id, NULL, date || ' ' || startzeit, date || ' ' || endzeit, 1 FROM session;");
-                
-                // Migrate session_exercise
-                db.execSQL("INSERT INTO session_exercise (session_id, exercise_id, name, muscle_group, order_index) SELECT DISTINCT w.session_id, w.exercise_id, e.name, e.muscle_group, 0 FROM workout_set w JOIN exercise e ON w.exercise_id = e.id;");
-                
-                // Migrate exercise_set with sequential set_number via correlated subquery
-                db.execSQL("INSERT INTO exercise_set (id, session_exercise_id, set_number, reps, weight, is_completed) SELECT w.id, se.id, (SELECT COUNT(*) FROM workout_set w2 WHERE w2.session_id = w.session_id AND w2.exercise_id = w.exercise_id AND w2.id <= w.id), w.reps, w.weight, 1 FROM workout_set w JOIN session_exercise se ON w.session_id = se.session_id AND w.exercise_id = se.exercise_id;");
-
-                // 4. Drop legacy tables
-                db.execSQL("DROP TABLE plan_exercise;");
-                db.execSQL("DROP TABLE training_day;");
-                db.execSQL("DROP TABLE workout_set;");
-                db.execSQL("DROP TABLE session;");
-                
-                db.setTransactionSuccessful();
-            } catch (Exception e) {
-                Log.e("WorkoutDbHelper", "Migration failed", e);
-                throw e; // Abort migration and let it crash so no data is lost
-            } finally {
-                db.endTransaction();
-            }
-        }
-        if (oldVersion < 4) {
+        // SQLiteOpenHelper wraps all steps and the version change in one transaction.
+        if (oldVersion < 3 && newVersion >= 3) migrateLegacy(db, oldVersion);
+        if (oldVersion < 4 && newVersion >= 4) {
             db.execSQL("ALTER TABLE exercise_set ADD COLUMN note TEXT NOT NULL DEFAULT ''");
         }
+        if (oldVersion < 5 && newVersion >= 5) normalizeSessionTimes(db);
+        try (Cursor issues = db.rawQuery("PRAGMA foreign_key_check", null)) {
+            if (issues.moveToFirst()) {
+                throw new SQLiteException("Broken foreign key in " + issues.getString(0));
+            }
+        }
+    }
+
+    private static void migrateLegacy(SQLiteDatabase db, int version) {
+        db.execSQL("ALTER TABLE exercise ADD COLUMN muscle_group TEXT NOT NULL DEFAULT 'Unknown'");
+        createWorkoutTables(db, false);
+        if (version == 2) migratePlans(db);
+
+        db.execSQL("INSERT INTO workout_session(id, start_time, end_time, status) "
+                + "SELECT id, date || ' ' || startzeit, date || ' ' || endzeit, 1 FROM session");
+        // Preserve the first appearance of each exercise, even with alternating sets.
+        db.execSQL("CREATE TEMP TABLE first_set AS SELECT session_id, exercise_id, MIN(id) AS first_id "
+                + "FROM workout_set GROUP BY session_id, exercise_id");
+        db.execSQL("INSERT INTO session_exercise(session_id, exercise_id, name, muscle_group, order_index) "
+                + "SELECT f.session_id, e.id, e.name, e.muscle_group, "
+                + "(SELECT COUNT(*) FROM first_set p WHERE p.session_id=f.session_id AND p.first_id<f.first_id) "
+                + "FROM first_set f JOIN exercise e ON e.id=f.exercise_id");
+        db.execSQL("DROP TABLE first_set");
+        db.execSQL("INSERT INTO exercise_set(id, session_exercise_id, set_number, reps, weight, is_completed) "
+                + "SELECT w.id, se.id, (SELECT COUNT(*) FROM workout_set p WHERE p.session_id=w.session_id "
+                + "AND p.exercise_id=w.exercise_id AND p.id<=w.id), w.reps, w.weight, 1 "
+                + "FROM workout_set w JOIN session_exercise se "
+                + "ON se.session_id=w.session_id AND se.exercise_id=w.exercise_id");
+        verifyCount(db, "session", TABLE_SESSION);
+        verifyCount(db, "workout_set", TABLE_SET);
+        db.execSQL("DROP TABLE workout_set");
+        db.execSQL("DROP TABLE session");
+    }
+
+    private static void migratePlans(SQLiteDatabase db) {
+        // Only infer a historical muscle when all plans agree on it.
+        db.execSQL("UPDATE exercise SET muscle_group=COALESCE((SELECT MIN(p.muscle_group) "
+                + "FROM plan_exercise p WHERE p.exercise_name=exercise.name GROUP BY p.exercise_name "
+                + "HAVING COUNT(DISTINCT p.muscle_group)=1), 'Unknown')");
+        db.execSQL("INSERT INTO exercise(name, muscle_group) "
+                + "SELECT DISTINCT p.exercise_name, COALESCE(p.muscle_group,'Unknown') FROM plan_exercise p "
+                + "WHERE NOT EXISTS (SELECT 1 FROM exercise e WHERE e.name=p.exercise_name "
+                + "AND e.muscle_group=COALESCE(p.muscle_group,'Unknown'))");
+        // A rest day with exercises still contains a plan worth preserving.
+        db.execSQL("INSERT INTO workout_preset(id, name, created_at) SELECT id, day_name, CURRENT_TIMESTAMP "
+                + "FROM training_day d WHERE is_rest=0 OR EXISTS (SELECT 1 FROM plan_exercise WHERE day_id=d.id)");
+        db.execSQL("INSERT INTO preset_exercise(id, preset_id, exercise_id, order_index) "
+                + "SELECT p.id, p.day_id, (SELECT MIN(e.id) FROM exercise e WHERE e.name=p.exercise_name "
+                + "AND e.muscle_group=COALESCE(p.muscle_group,'Unknown')), "
+                + "(SELECT COUNT(*) FROM plan_exercise prev WHERE prev.day_id=p.day_id AND prev.id<p.id) "
+                + "FROM plan_exercise p");
+        verifyCount(db, "plan_exercise", TABLE_PRESET_EX);
+        db.execSQL("DROP TABLE plan_exercise");
+        db.execSQL("DROP TABLE training_day");
+    }
+
+    private static void verifyCount(SQLiteDatabase db, String source, String target) {
+        if (DatabaseUtils.queryNumEntries(db, source) != DatabaseUtils.queryNumEntries(db, target)) {
+            throw new SQLiteException("Incomplete migration of " + source);
+        }
+    }
+
+    static void normalizeSessionTimes(SQLiteDatabase db) {
+        // Read a stable set of IDs. Updating the filtered table during a cursor refill can skip rows.
+        db.execSQL("CREATE TEMP TABLE legacy_times AS SELECT id, start_time, end_time FROM workout_session "
+                + "WHERE start_time LIKE '____-__-__%' OR end_time LIKE '____-__-__%'");
+        try (Cursor rows = db.rawQuery("SELECT id, start_time, end_time FROM legacy_times", null)) {
+            while (rows.moveToNext()) {
+                db.execSQL("UPDATE workout_session SET start_time=?, end_time=? WHERE id=?",
+                        new Object[]{timestamp(rows.getString(1)), timestamp(rows.getString(2)), rows.getLong(0)});
+            }
+        }
+        db.execSQL("DROP TABLE legacy_times");
+    }
+
+    private static String timestamp(String value) {
+        if (value == null || !value.contains("-")) return value;
+        long ms = TimeUtils.parseTimeMs(value);
+        return ms > 0 ? Long.toString(ms) : value;
     }
 
     @Override
