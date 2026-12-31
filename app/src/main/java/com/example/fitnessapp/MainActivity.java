@@ -21,7 +21,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        query.load(repo -> repo.getActiveSession(), session -> WorkoutNotification.update(this, session));
+        query.load(repo -> repo.sessions.getActiveSession(), session -> WorkoutNotification.update(this, session));
     }
 
     @Override

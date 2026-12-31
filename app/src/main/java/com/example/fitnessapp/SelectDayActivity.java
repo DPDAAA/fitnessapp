@@ -53,7 +53,7 @@ public class SelectDayActivity extends AppCompatActivity {
     }
 
     private void loadDays() {
-        query.load(repo -> repo.getAllDays(), days -> {
+        query.load(repo -> repo.presets.getAllDays(), days -> {
             adapter = new DayAdapter(days, new DayAdapter.OnDayClickListener() {
                 @Override
                 public void onDayClick(TrainingDay day) {
@@ -62,7 +62,7 @@ public class SelectDayActivity extends AppCompatActivity {
 
                 @Override
                 public void onRestToggled(TrainingDay day, boolean isRest) {
-                    query.run(repo -> { repo.updateTrainingDay(day); return null; }, ignored -> {});
+                    query.run(repo -> { repo.presets.updateTrainingDay(day); return null; }, ignored -> {});
                 }
             });
             recyclerDays.setAdapter(adapter);

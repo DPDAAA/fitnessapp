@@ -33,7 +33,7 @@ public class ProgressSelectionActivity extends AppCompatActivity {
         RecyclerView recycler = findViewById(R.id.recycler_trained_exercises);
         recycler.setLayoutManager(new LinearLayoutManager(this));
 
-        query.load(repo -> repo.getTrainedExerciseNames(), exercises -> {
+        query.load(repo -> repo.statistics.getTrainedExerciseNames(), exercises -> {
         
             if (exercises.isEmpty()) {
                 Toast.makeText(this, "Noch keine abgeschlossenen Übungen vorhanden.", Toast.LENGTH_LONG).show();

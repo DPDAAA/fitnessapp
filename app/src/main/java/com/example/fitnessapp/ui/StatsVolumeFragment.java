@@ -33,7 +33,7 @@ public class StatsVolumeFragment extends Fragment {
         LinearLayout rows = requireView().findViewById(R.id.volume_weeks);
         TextView status = requireView().findViewById(R.id.volume_status);
         long[] starts = TimeUtils.getLast7WeeksStartMs();
-        query.load(repo -> repo.getWeeklyVolumesAdvanced(starts, TimeUtils.getLast7WeeksLabels(starts)),
+        query.load(repo -> repo.statistics.getWeeklyVolumesAdvanced(starts, TimeUtils.getLast7WeeksLabels(starts)),
                 weeks -> {
                     status.setVisibility(View.GONE);
                     render(rows, weeks);

@@ -13,12 +13,12 @@ public final class WorkoutRows {
     public final Map<Long, List<WorkoutSet>> previous = new HashMap<>();
 
     public WorkoutRows(WorkoutRepository repo, long sessionId, boolean includeHistory) {
-        exercises = repo.getExercisesForSession(sessionId);
+        exercises = repo.sessions.getExercisesForSession(sessionId);
         for (SessionExercise exercise : exercises) {
-            sets.put(exercise.getId(), repo.getSetsForSessionExercise(exercise.getId()));
+            sets.put(exercise.getId(), repo.sets.getSetsForSessionExercise(exercise.getId()));
             if (includeHistory) {
                 previous.put(exercise.getId(),
-                        repo.getPreviousSetsForExercise(exercise.getExerciseId(), exercise.getName()));
+                        repo.sets.getPreviousSetsForExercise(exercise.getExerciseId(), exercise.getName()));
             }
         }
     }

@@ -33,8 +33,8 @@ public class BackupSafetyTest {
         importer = new BackupManager(target);
         new SettingsManager(source).setKeepScreenOnEnabled(true);
         try (WorkoutRepository repo = new WorkoutRepository(source)) {
-            repo.insertPreset(new WorkoutPreset("Neu", "1"));
-            repo.completeSession(repo.startSession(null, "1000"), "2000");
+            repo.presets.insertPreset(new WorkoutPreset("Neu", "1"));
+            repo.sessions.completeSession(repo.sessions.startSession(null, "1000"), "2000");
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         assertTrue(new BackupManager(source).createBackup(out).success);
@@ -55,20 +55,20 @@ public class BackupSafetyTest {
     @Test public void failedInsertPreservesOriginalDataAndAllowsRetry() {
         try (WorkoutRepository openReader = new WorkoutRepository(target);
              WorkoutDbHelper helper = new WorkoutDbHelper(target)) {
-            long id = openReader.insertPreset(new WorkoutPreset("Original", "2"));
+            long id = openReader.presets.insertPreset(new WorkoutPreset("Original", "2"));
             SQLiteDatabase db = helper.getWritableDatabase();
             db.execSQL("CREATE TRIGGER fail_import BEFORE INSERT ON workout_session " +
                     "BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
             assertFalse(importer.executeRestore(inspect()).success);
-            assertEquals("Original", openReader.getPresetById(id).getName());
-            assertEquals(0, openReader.getWorkoutCount());
+            assertEquals("Original", openReader.presets.getPresetById(id).getName());
+            assertEquals(0, openReader.sessions.getWorkoutCount());
             assertFalse(new SettingsManager(target).isKeepScreenOnEnabled());
             db.execSQL("DROP TRIGGER fail_import");
             BackupManager.RestoreMetadata preview = inspect();
             assertTrue(importer.executeRestore(preview).success);
             assertFalse(importer.executeRestore(preview).success);
-            assertEquals(1, openReader.getWorkoutCount());
-            assertEquals("Neu", openReader.getAllPresets().get(0).getName());
+            assertEquals(1, openReader.sessions.getWorkoutCount());
+            assertEquals("Neu", openReader.presets.getAllPresets().get(0).getName());
             assertTrue(new SettingsManager(target).isKeepScreenOnEnabled());
         }
     }
@@ -76,9 +76,9 @@ public class BackupSafetyTest {
     @Test public void activeWorkoutStartedAfterPreviewBlocksRestore() {
         BackupManager.RestoreMetadata preview = inspect();
         try (WorkoutRepository repo = new WorkoutRepository(target)) {
-            long id = repo.startSession(null, "2000");
+            long id = repo.sessions.startSession(null, "2000");
             assertFalse(importer.executeRestore(preview).success);
-            assertEquals(id, repo.getActiveSession().getId());
+            assertEquals(id, repo.sessions.getActiveSession().getId());
             assertFalse(importer.createBackup(new ByteArrayOutputStream()).success);
         }
     }

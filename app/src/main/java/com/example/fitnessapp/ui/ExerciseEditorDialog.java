@@ -68,8 +68,8 @@ public class ExerciseEditorDialog extends DialogFragment {
                 Toast.makeText(requireContext(), R.string.exercise_save_failed, Toast.LENGTH_LONG).show();
             };
             query.run(repo -> {
-                if (id == 0) return repo.insertExercise(exercise);
-                return repo.updateExercise(exercise) == 1 ? id : -1L;
+                if (id == 0) return repo.exercises.insertExercise(exercise);
+                return repo.exercises.updateExercise(exercise) == 1 ? id : -1L;
             }, savedId -> {
                 if (savedId <= 0) {
                     failed.run();

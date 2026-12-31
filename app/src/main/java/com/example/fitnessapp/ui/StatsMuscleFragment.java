@@ -41,7 +41,7 @@ public class StatsMuscleFragment extends Fragment {
     }
 
     private void loadData() {
-        query.load(repo -> repo.getMuscleGroupStats(System.currentTimeMillis() - 28 * 86400000L, System.currentTimeMillis()), stats -> {
+        query.load(repo -> repo.statistics.getMuscleGroupStats(System.currentTimeMillis() - 28 * 86400000L, System.currentTimeMillis()), stats -> {
             requireView().findViewById(R.id.stats_muscle_empty).setVisibility(stats.isEmpty() ? View.VISIBLE : View.GONE);
             recycler.setAdapter(new MuscleAdapter(stats));
         });

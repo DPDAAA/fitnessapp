@@ -17,10 +17,10 @@ public final class SetWriter {
                 set.getReps(), set.getWeight(), set.isCompleted());
         query.run(repo -> {
             if (rowId <= 0) {
-                rowId = repo.insertWorkoutSet(snapshot);
+                rowId = repo.sets.insertWorkoutSet(snapshot);
             } else {
                 snapshot.setId(rowId);
-                if (repo.updateWorkoutSet(snapshot) != 1) return -1L;
+                if (repo.sets.updateWorkoutSet(snapshot) != 1) return -1L;
             }
             return rowId;
         }, id -> {

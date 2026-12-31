@@ -39,7 +39,7 @@ public class PresetDetailActivity extends AppCompatActivity {
                 if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                     long exerciseId = result.getData().getLongExtra("EXERCISE_ID", -1);
                     if (exerciseId != -1) {
-                        query.run(repo -> repo.appendPresetExercise(presetId, exerciseId), id -> {
+                        query.run(repo -> repo.presets.appendPresetExercise(presetId, exerciseId), id -> {
                             if (id > 0) loadExercises();
                             else query.showError();
                         });
@@ -79,8 +79,8 @@ public class PresetDetailActivity extends AppCompatActivity {
         getSupportFragmentManager().setFragmentResultListener(PresetNameDialog.RESULT, this, (key, result) -> {
             String name = result.getString("name");
             query.run(repo -> {
-                repo.updatePresetName(presetId, name);
-                return repo.getPresetById(presetId);
+                repo.presets.updatePresetName(presetId, name);
+                return repo.presets.getPresetById(presetId);
             }, preset -> {
                 if (preset != null) tvName.setText(preset.getName());
             });
@@ -93,7 +93,7 @@ public class PresetDetailActivity extends AppCompatActivity {
                     .setTitle("Preset löschen")
                     .setMessage("Möchtest du dieses Preset wirklich löschen? Historische Trainings bleiben erhalten.")
                     .setPositiveButton("Löschen", (d, w) -> {
-                        query.run(repo -> repo.deletePreset(presetId), deleted -> {
+                        query.run(repo -> repo.presets.deletePreset(presetId), deleted -> {
                             if (deleted) finish();
                             else query.showError();
                         });
@@ -109,7 +109,7 @@ public class PresetDetailActivity extends AppCompatActivity {
 
         findViewById(R.id.btn_start_workout).setOnClickListener(v -> {
             v.setEnabled(false);
-            query.run(repo -> repo.startSession(presetId, String.valueOf(System.currentTimeMillis())), id -> {
+            query.run(repo -> repo.sessions.startSession(presetId, String.valueOf(System.currentTimeMillis())), id -> {
                 v.setEnabled(true);
                 if (id <= 0) {
                     Toast.makeText(this, "Start fehlgeschlagen. Läuft bereits ein Training?", Toast.LENGTH_SHORT).show();
@@ -124,7 +124,7 @@ public class PresetDetailActivity extends AppCompatActivity {
     }
 
     private void loadPresetInfo() {
-        query.run(repo -> repo.getPresetById(presetId), preset -> {
+        query.run(repo -> repo.presets.getPresetById(presetId), preset -> {
             if (preset != null) {
                 tvName.setText(preset.getName());
             }
@@ -132,7 +132,7 @@ public class PresetDetailActivity extends AppCompatActivity {
     }
 
     private void loadExercises() {
-        query.load(repo -> repo.getExercisesForPreset(presetId), exercises -> {
+        query.load(repo -> repo.presets.getExercisesForPreset(presetId), exercises -> {
             adapter = new PresetExerciseAdapter(exercises, new PresetExerciseAdapter.OnItemInteractionListener() {
                 @Override
                 public void onEditClick(PresetExercise pe) {
@@ -142,7 +142,7 @@ public class PresetDetailActivity extends AppCompatActivity {
 
                 @Override
                 public void onDeleteClick(PresetExercise pe, int position) {
-                    query.run(repo -> repo.deletePresetExercise(pe.getId()), deleted -> {
+                    query.run(repo -> repo.presets.deletePresetExercise(pe.getId()), deleted -> {
                         if (deleted) loadExercises();
                         else query.showError();
                     });
@@ -172,7 +172,7 @@ public class PresetDetailActivity extends AppCompatActivity {
                 for (PresetExercise ex : adapter.getExercises()) {
                     order.add(new PresetExercise(ex.getId(), presetId, ex.getExerciseId(), -1, ex.getName(), ex.getMuscleGroup()));
                 }
-                query.run(repo -> repo.savePresetOrder(presetId, order), saved -> {
+                query.run(repo -> repo.presets.savePresetOrder(presetId, order), saved -> {
                     if (!saved) {
                         query.showError();
                         loadExercises();

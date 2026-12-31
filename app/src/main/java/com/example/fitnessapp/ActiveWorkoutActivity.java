@@ -88,11 +88,11 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                         long requestedSession = sessionId;
                         setBusy(true);
                         query.run(repo -> {
-                            Session current = repo.getActiveSession();
+                            Session current = repo.sessions.getActiveSession();
                             if (current == null || current.getId() != requestedSession) return -1L;
-                            for (Exercise ex : repo.getAllExercises()) {
+                            for (Exercise ex : repo.exercises.getAllExercises()) {
                                 if (ex.getId() == exerciseId) {
-                                    return repo.appendSessionExercise(current.getId(), exerciseId,
+                                    return repo.sessions.appendSessionExercise(current.getId(), exerciseId,
                                             ex.getName(), ex.getMuscleGroup());
                                 }
                             }
@@ -156,7 +156,7 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                     long sessionId = session.getId();
                     String end = String.valueOf(System.currentTimeMillis());
                     setBusy(true);
-                    query.run(repo -> repo.completeSession(sessionId, end), updated -> {
+                    query.run(repo -> repo.sessions.completeSession(sessionId, end), updated -> {
                         if (updated == 1) {
                             WorkoutNotification.update(this, null);
                             finish();
@@ -186,7 +186,7 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
 
         ActiveData(WorkoutRepository repo, Session current) {
             session = current;
-            preset = current.getPresetId() == null ? null : repo.getPresetById(current.getPresetId());
+            preset = current.getPresetId() == null ? null : repo.presets.getPresetById(current.getPresetId());
             rows = new WorkoutRows(repo, current.getId(), true);
         }
     }
@@ -205,7 +205,7 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
     private void loadExercises(boolean scrollToEnd) {
         setBusy(true);
         query.load(repo -> {
-            Session current = repo.getActiveSession();
+            Session current = repo.sessions.getActiveSession();
             return current == null ? null : new ActiveData(repo, current);
         }, data -> {
             if (data == null) {
@@ -278,7 +278,7 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                     order.add(new SessionExercise(ex.getId(), sessionId, ex.getExerciseId(),
                             ex.getName(), ex.getMuscleGroup(), -1));
                 }
-                query.run(repo -> repo.saveSessionOrder(sessionId, order), saved -> {
+                query.run(repo -> repo.sessions.saveSessionOrder(sessionId, order), saved -> {
                     if (!saved) reloadAfterError();
                 }, ActiveWorkoutActivity.this::reloadAfterError);
             }
@@ -290,7 +290,7 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (session != null) {
-            query.run(repo -> repo.getActiveSession(), current -> {
+            query.run(repo -> repo.sessions.getActiveSession(), current -> {
                 if (current == null || current.getId() != session.getId()) finish();
             });
         }

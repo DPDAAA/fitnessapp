@@ -41,7 +41,7 @@ public class SessionDetailActivity extends AppCompatActivity {
 
         query = new WorkoutQuery(this, this);
 
-        query.load(repo -> new android.util.Pair<>(repo.getSessionSummaryById(sessionId),
+        query.load(repo -> new android.util.Pair<>(repo.sessions.getSessionSummaryById(sessionId),
                 new WorkoutRows(repo, sessionId, false)), data -> {
             SessionSummary summary = data.first;
             if (summary == null) {

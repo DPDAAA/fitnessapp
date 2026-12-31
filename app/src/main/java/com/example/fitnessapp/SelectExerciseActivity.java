@@ -60,7 +60,7 @@ public class SelectExerciseActivity extends AppCompatActivity {
     }
 
     private void loadExercises(long savedId) {
-        query.load(repo -> repo.getAllExercises(), all -> {
+        query.load(repo -> repo.exercises.getAllExercises(), all -> {
             exercises = ExerciseCatalog.grouped(all,
                     getResources().getStringArray(R.array.muscle_groups), getString(R.string.exercise_other));
             showFilteredExercises();

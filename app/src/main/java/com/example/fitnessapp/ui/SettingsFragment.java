@@ -71,7 +71,7 @@ public class SettingsFragment extends Fragment {
         });
         
         view.findViewById(R.id.btn_backup_create).setOnClickListener(v -> {
-            query.load(repo -> repo.getActiveSession() != null, active -> {
+            query.load(repo -> repo.sessions.getActiveSession() != null, active -> {
                 if (active) {
                     Toast.makeText(getContext(), "Bitte beende zuerst das aktive Training.", Toast.LENGTH_LONG).show();
                     return;
@@ -81,7 +81,7 @@ public class SettingsFragment extends Fragment {
         });
 
         view.findViewById(R.id.btn_backup_restore).setOnClickListener(v -> {
-            query.load(repo -> repo.getActiveSession() != null, active -> {
+            query.load(repo -> repo.sessions.getActiveSession() != null, active -> {
                 if (active) {
                     Toast.makeText(getContext(), "Bitte beende zuerst das aktive Training.", Toast.LENGTH_LONG).show();
                     return;

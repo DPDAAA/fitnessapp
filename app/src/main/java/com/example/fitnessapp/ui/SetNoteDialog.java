@@ -50,7 +50,7 @@ public class SetNoteDialog extends DialogFragment {
                 v.setEnabled(true);
                 Toast.makeText(requireContext(), R.string.set_note_error, Toast.LENGTH_LONG).show();
             };
-            query.run(repo -> repo.updateWorkoutSetNote(setId, note), updated -> {
+            query.run(repo -> repo.sets.updateWorkoutSetNote(setId, note), updated -> {
                 if (updated != 1) {
                     failed.run();
                     return;

@@ -32,19 +32,19 @@ public class BackupTransferTest {
         try {
             long exercise;
             try (WorkoutRepository repo = new WorkoutRepository(oldApp)) {
-                long preset = repo.insertPreset(new WorkoutPreset("Push", "1000"));
-                long session = repo.startSession(preset, "1000");
-                exercise = repo.insertSessionExercise(new SessionExercise(session, null, "Dips", "Brust", 0));
+                long preset = repo.presets.insertPreset(new WorkoutPreset("Push", "1000"));
+                long session = repo.sessions.startSession(preset, "1000");
+                exercise = repo.sessions.insertSessionExercise(new SessionExercise(session, null, "Dips", "Brust", 0));
                 WorkoutSet set = new WorkoutSet(exercise, 1, 8, 12.5, true);
                 set.setNote("Ruhig absenken");
-                repo.insertWorkoutSet(set);
-                repo.completeSession(session, "2000");
+                repo.sets.insertWorkoutSet(set);
+                repo.sessions.completeSession(session, "2000");
             }
             ByteArrayOutputStream archive = new ByteArrayOutputStream();
             BackupManager.BackupResult exported = new BackupManager(oldApp).createBackup(archive);
             assertTrue(exported.message, exported.success);
             try (WorkoutRepository repo = new WorkoutRepository(newApp)) {
-                assertEquals(0, repo.getWorkoutCount());
+                assertEquals(0, repo.sessions.getWorkoutCount());
             }
             BackupManager importer = new BackupManager(newApp);
             BackupManager.RestoreMetadata meta = importer.inspectBackup(new ByteArrayInputStream(archive.toByteArray()));
@@ -52,10 +52,10 @@ public class BackupTransferTest {
             BackupManager.BackupResult restored = importer.executeRestore(meta);
             assertTrue(restored.message, restored.success);
             try (WorkoutRepository repo = new WorkoutRepository(newApp)) {
-                assertEquals(1, repo.getWorkoutCount());
-                assertEquals("Push", repo.getCompletedSessionsSummary().get(0).getPresetName());
-                assertEquals("Ruhig absenken", repo.getSetsForSessionExercise(exercise).get(0).getNote());
-                assertEquals(100.0, repo.getPeriodStats(0, 3000).volume, 0.001);
+                assertEquals(1, repo.sessions.getWorkoutCount());
+                assertEquals("Push", repo.sessions.getCompletedSessionsSummary().get(0).getPresetName());
+                assertEquals("Ruhig absenken", repo.sets.getSetsForSessionExercise(exercise).get(0).getNote());
+                assertEquals(100.0, repo.statistics.getPeriodStats(0, 3000).volume, 0.001);
             }
         } finally {
             oldApp.deleteDatabase(WorkoutDbHelper.DATABASE_NAME);

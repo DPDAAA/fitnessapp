@@ -60,12 +60,12 @@ public class HomeFragment extends Fragment {
         View view = requireView();
         query.load(repo -> {
             Dashboard data = new Dashboard();
-            data.active = repo.getActiveSession() != null;
-            data.week = repo.getCompletedSessionsForTimeRange(
+            data.active = repo.sessions.getActiveSession() != null;
+            data.week = repo.sessions.getCompletedSessionsForTimeRange(
                     TimeUtils.getStartOfCurrentWeekMs(), System.currentTimeMillis() + 1);
             if (data.week.isEmpty()) {
-                Session last = repo.getLastCompletedSession();
-                if (last != null) data.last = repo.getSessionSummaryById(last.getId());
+                Session last = repo.sessions.getLastCompletedSession();
+                if (last != null) data.last = repo.sessions.getSessionSummaryById(last.getId());
             } else {
                 data.last = data.week.get(0);
             }

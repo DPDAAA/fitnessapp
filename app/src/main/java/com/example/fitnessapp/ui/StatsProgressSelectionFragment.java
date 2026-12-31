@@ -39,7 +39,7 @@ public class StatsProgressSelectionFragment extends Fragment {
     }
 
     private void loadData() {
-        query.load(repo -> repo.getTrainedExercisesAdvanced(), exercises -> {
+        query.load(repo -> repo.statistics.getTrainedExercisesAdvanced(), exercises -> {
         
             if (exercises.isEmpty()) {
                 if (getContext() != null) {

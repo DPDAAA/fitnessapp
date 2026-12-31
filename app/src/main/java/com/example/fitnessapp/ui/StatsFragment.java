@@ -62,8 +62,8 @@ public class StatsFragment extends Fragment {
         status.setText(R.string.stats_loading);
         view.findViewById(R.id.stats_metrics).setVisibility(View.GONE);
         query.load(repo -> new PeriodStats[]{
-                repo.getPeriodStats(start, end),
-                days == 0 ? null : repo.getPeriodStats(start - span, start)
+                repo.statistics.getPeriodStats(start, end),
+                days == 0 ? null : repo.statistics.getPeriodStats(start - span, start)
         }, result -> render(view, result[0], result[1], days), () -> status.setText(R.string.stats_error));
     }
 

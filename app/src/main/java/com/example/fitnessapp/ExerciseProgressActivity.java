@@ -52,7 +52,7 @@ public class ExerciseProgressActivity extends AppCompatActivity {
         tvTitle.setText(exerciseName);
 
         query = new WorkoutQuery(this, this);
-        query.load(repo -> repo.getExerciseProgress(exerciseName), entries -> {
+        query.load(repo -> repo.statistics.getExerciseProgress(exerciseName), entries -> {
         
             SettingsManager settingsManager = new SettingsManager(this);
 

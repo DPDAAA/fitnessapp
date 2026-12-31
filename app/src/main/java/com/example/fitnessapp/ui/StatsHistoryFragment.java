@@ -93,7 +93,7 @@ public class StatsHistoryFragment extends Fragment {
         long endOfMonthMs = endCal.getTimeInMillis();
         
         // Fetch all completed sessions for this month from DB (using new efficient method)
-        query.load(repo -> repo.getCompletedSessionsForTimeRange(startOfMonthMs, endOfMonthMs), monthSessions -> {
+        query.load(repo -> repo.sessions.getCompletedSessionsForTimeRange(startOfMonthMs, endOfMonthMs), monthSessions -> {
         
             List<CalendarDay> calendarDays = buildCalendarGrid(currentDisplayMonth, monthSessions);
         

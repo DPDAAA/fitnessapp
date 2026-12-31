@@ -86,11 +86,11 @@ public class TrackingUiTest {
         Context context = new TestDatabaseContext(InstrumentationRegistry.getInstrumentation().getTargetContext());
         try (WorkoutRepository repo = new WorkoutRepository(context);
              ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            long session = repo.startSession(null, "1000");
-            long first = repo.appendSessionExercise(session, null, "Press", "Chest");
-            long second = repo.appendSessionExercise(session, null, "Row", "Back");
-            repo.insertWorkoutSet(new WorkoutSet(first, 1, 10, 25.0, false));
-            repo.insertWorkoutSet(new WorkoutSet(second, 1, 10, 80.0, false));
+            long session = repo.sessions.startSession(null, "1000");
+            long first = repo.sessions.appendSessionExercise(session, null, "Press", "Chest");
+            long second = repo.sessions.appendSessionExercise(session, null, "Row", "Back");
+            repo.sets.insertWorkoutSet(new WorkoutSet(first, 1, 10, 25.0, false));
+            repo.sets.insertWorkoutSet(new WorkoutSet(second, 1, 10, 80.0, false));
             WorkoutRows original = new WorkoutRows(repo, session, true);
             WorkoutRows restored = new WorkoutRows(repo, session, true);
             Bundle[] saved = new Bundle[1];

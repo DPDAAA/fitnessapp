@@ -76,7 +76,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
                 .setTitle("Übung löschen")
                 .setMessage("Diese Übung inkl. aller bereits eingetragenen Sätze löschen?")
                 .setPositiveButton("Löschen", (d, w) -> {
-                    query.run(repo -> repo.deleteSessionExercise(exercise.getId()), deleted -> {
+                    query.run(repo -> repo.sessions.deleteSessionExercise(exercise.getId()), deleted -> {
                         if (!deleted) { query.showError(); return; }
                         int pos = exercises.indexOf(exercise);
                         if (pos < 0) return;
@@ -111,8 +111,8 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
                 if (!previousSets.isEmpty()) {
                     v.setEnabled(false);
                     query.run(repo -> {
-                        if (!repo.copyPreviousSets(exercise.getId(), previousSets)) return null;
-                        return repo.getSetsForSessionExercise(exercise.getId());
+                        if (!repo.sets.copyPreviousSets(exercise.getId(), previousSets)) return null;
+                        return repo.sets.getSetsForSessionExercise(exercise.getId());
                     }, copied -> {
                         v.setEnabled(true);
                         if (copied == null) { reloadAfterError.run(); return; }
@@ -291,7 +291,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
             new AlertDialog.Builder(v.getContext(), android.R.style.Theme_Material_Dialog_Alert)
                     .setTitle(R.string.active_delete)
                     .setPositiveButton("Löschen", (dialog, which) -> {
-                        query.run(repo -> repo.deleteWorkoutSet(set.getId()), deleted -> {
+                        query.run(repo -> repo.sets.deleteWorkoutSet(set.getId()), deleted -> {
                             if (!deleted) { query.showError(); return; }
                             List<WorkoutSet> remaining = rows.sets.get(set.getSessionExerciseId());
                             if (remaining == null) return;

@@ -94,8 +94,8 @@ public class WorkoutQueryTest {
     @Test public void rapidEditsSurviveNavigationAndPrecedeCompletion() throws Exception {
         long session, exercise;
         try (WorkoutRepository repo = new WorkoutRepository(context)) {
-            session = repo.startSession(null, "1000");
-            exercise = repo.appendSessionExercise(session, null, "Test", "Brust");
+            session = repo.sessions.startSession(null, "1000");
+            exercise = repo.sessions.appendSessionExercise(session, null, "Test", "Brust");
         }
         AtomicBoolean stale = new AtomicBoolean();
         AtomicReference<List<WorkoutSet>> result = new AtomicReference<>();
@@ -111,12 +111,12 @@ public class WorkoutQueryTest {
             row.setCompleted(true);
             writer.save(row, unexpected, unexpected);
             row.setWeight(999.0); // Unsubmitted edits must not leak into an earlier request.
-            query.run(repo -> repo.completeSession(session, "2000"), ignored -> stale.set(true));
+            query.run(repo -> repo.sessions.completeSession(session, "2000"), ignored -> stale.set(true));
             screen.close();
             screen = new Screen();
             query = new WorkoutQuery(context, screen);
-            query.load(repo -> repo.getActiveSession() == null
-                    ? repo.getSetsForSessionExercise(exercise) : null, sets -> {
+            query.load(repo -> repo.sessions.getActiveSession() == null
+                    ? repo.sets.getSetsForSessionExercise(exercise) : null, sets -> {
                 result.set(sets);
                 done.countDown();
             });

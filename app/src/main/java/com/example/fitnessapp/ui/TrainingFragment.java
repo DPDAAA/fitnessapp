@@ -31,7 +31,7 @@ public class TrainingFragment extends Fragment {
 
         view.findViewById(R.id.btn_free_workout).setOnClickListener(v -> {
             v.setEnabled(false);
-            query.run(repo -> repo.startSession(null, String.valueOf(System.currentTimeMillis())), id -> {
+            query.run(repo -> repo.sessions.startSession(null, String.valueOf(System.currentTimeMillis())), id -> {
                 v.setEnabled(true);
                 if (id > 0) startActivity(new Intent(requireContext(), ActiveWorkoutActivity.class));
                 else Toast.makeText(requireContext(), "Start fehlgeschlagen. Läuft bereits ein Training?", Toast.LENGTH_SHORT).show();
@@ -44,7 +44,7 @@ public class TrainingFragment extends Fragment {
         getChildFragmentManager().setFragmentResultListener(PresetNameDialog.RESULT, getViewLifecycleOwner(),
                 (key, result) -> {
                     String name = result.getString("name");
-                    query.run(repo -> repo.insertPreset(new WorkoutPreset(name, String.valueOf(System.currentTimeMillis()))), id -> {
+                    query.run(repo -> repo.presets.insertPreset(new WorkoutPreset(name, String.valueOf(System.currentTimeMillis()))), id -> {
                         if (id <= 0) { query.showError(); return; }
                         Intent intent = new Intent(requireContext(), PresetDetailActivity.class);
                         intent.putExtra("PRESET_ID", id);
@@ -64,7 +64,7 @@ public class TrainingFragment extends Fragment {
     }
 
     private void loadPresets() {
-        query.load(repo -> repo.getAllPresets(), presets -> {
+        query.load(repo -> repo.presets.getAllPresets(), presets -> {
             adapter = new PresetAdapter(presets, preset -> {
                 Intent intent = new Intent(requireContext(), PresetDetailActivity.class);
                 intent.putExtra("PRESET_ID", preset.getId());
