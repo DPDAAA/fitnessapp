@@ -41,22 +41,6 @@ public final class SessionRepository {
         return session;
     }
 
-    public int getExerciseCountForSession(long sessionId) {
-        Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + WorkoutDbHelper.TABLE_SESSION_EX + " WHERE " + WorkoutDbHelper.COL_SESSION_EX_SESSION_ID + " = ?", new String[]{String.valueOf(sessionId)});
-        int count = 0;
-        if (c.moveToFirst()) count = c.getInt(0);
-        c.close();
-        return count;
-    }
-
-    public int getSetCountForSession(long sessionId) {
-        Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + WorkoutDbHelper.TABLE_SET + " s JOIN " + WorkoutDbHelper.TABLE_SESSION_EX + " se ON s." + WorkoutDbHelper.COL_SET_SESSION_EX_ID + " = se." + WorkoutDbHelper.COL_SESSION_EX_ID + " WHERE se." + WorkoutDbHelper.COL_SESSION_EX_SESSION_ID + " = ?", new String[]{String.valueOf(sessionId)});
-        int count = 0;
-        if (c.moveToFirst()) count = c.getInt(0);
-        c.close();
-        return count;
-    }
-
     public Session getActiveSession() {
         Cursor cursor = db.query(WorkoutDbHelper.TABLE_SESSION, null, WorkoutDbHelper.COL_SESSION_STATUS + " = ?", new String[]{String.valueOf(Session.STATUS_ACTIVE)}, null, null, null);
         Session session = null;
@@ -75,30 +59,6 @@ public final class SessionRepository {
         }
         cursor.close();
         return session;
-    }
-
-    public Session getSessionById(long sessionId) {
-        Cursor cursor = db.query(WorkoutDbHelper.TABLE_SESSION, null, WorkoutDbHelper.COL_SESSION_ID + " = ?", new String[]{String.valueOf(sessionId)}, null, null, null);
-        Session session = null;
-        if (cursor.moveToFirst()) {
-            Long presetId = null;
-            if (!cursor.isNull(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_PRESET_ID))) {
-                presetId = cursor.getLong(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_PRESET_ID));
-            }
-            session = new Session(
-                    cursor.getLong(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_ID)),
-                    presetId,
-                    cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_START)),
-                    cursor.getString(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_END)),
-                    cursor.getInt(cursor.getColumnIndexOrThrow(WorkoutDbHelper.COL_SESSION_STATUS))
-            );
-        }
-        cursor.close();
-        return session;
-    }
-
-    public List<SessionSummary> getCompletedSessionsSummary() {
-        return getCompletedSessionsForTimeRange(0, Long.MAX_VALUE);
     }
 
     public List<SessionSummary> getCompletedSessionsForTimeRange(long startMs, long endMs) {
@@ -204,10 +164,6 @@ public final class SessionRepository {
         return saved;
     }
 
-    public long insertSessionExercise(SessionExercise se) {
-        return appendSessionExercise(se.getSessionId(), se.getExerciseId(), se.getName(), se.getMuscleGroup());
-    }
-
     public long appendSessionExercise(long sessionId, Long exerciseId, String name, String muscle) {
         return writes.run(() -> {
             ContentValues cv = new ContentValues();
@@ -240,17 +196,5 @@ public final class SessionRepository {
         }
         cursor.close();
         return list;
-    }
-
-    public int getWorkoutCount() {
-        Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + WorkoutDbHelper.TABLE_SESSION + " WHERE status = " + Session.STATUS_COMPLETED, null);
-        int count = 0;
-        if(c.moveToFirst()) count = c.getInt(0);
-        c.close();
-        return count;
-    }
-
-    public long insertSession(Session session) {
-        return startSession(session.getPresetId(), session.getStartTime());
     }
 }

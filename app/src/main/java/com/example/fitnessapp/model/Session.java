@@ -18,13 +18,6 @@ public class Session {
         this.status = status;
     }
 
-    public Session(Long presetId, String startTime, String endTime, int status) {
-        this.presetId = presetId;
-        this.startTime = startTime;
-        this.endTime = endTime;
-        this.status = status;
-    }
-
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }
     public Long getPresetId() { return presetId; }

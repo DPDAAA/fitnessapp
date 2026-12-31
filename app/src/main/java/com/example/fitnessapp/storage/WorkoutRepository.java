@@ -16,8 +16,8 @@ public final class WorkoutRepository implements AutoCloseable {
         helper = new WorkoutDbHelper(context);
         SQLiteDatabase db = helper.getWritableDatabase();
         DatabaseWrites writes = new DatabaseWrites(db);
-        exercises = new ExerciseRepository(db, writes);
-        presets = new PresetRepository(db, writes, exercises);
+        exercises = new ExerciseRepository(db);
+        presets = new PresetRepository(db, writes);
         sessions = new SessionRepository(db, writes, presets);
         sets = new SetRepository(db, writes);
         statistics = new StatisticsRepository(db, sets);

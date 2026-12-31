@@ -50,16 +50,7 @@ public final class StatisticsRepository {
         return result;
     }
 
-    public StatsOverview getAdvancedStatsOverview(long startOf7DaysMs, long startOfCurrentWeekMs) {
-        PeriodStats all = getPeriodStats(0, Long.MAX_VALUE);
-        PeriodStats recent = getPeriodStats(startOf7DaysMs, Long.MAX_VALUE);
-        PeriodStats week = getPeriodStats(startOfCurrentWeekMs, Long.MAX_VALUE);
-        return new StatsOverview(all.workouts, recent.workouts, all.volume,
-                all.workouts == 0 ? 0 : all.volume / all.workouts, week.volume,
-                all.averageSets(), all.averageDurationMs());
-    }
-
-    public List<WeeklyVolume> getWeeklyVolumesAdvanced(long[] weekStartMs, String[] weekLabels) {
+    public List<WeeklyVolume> getWeeklyVolumes(long[] weekStartMs, String[] weekLabels) {
         List<WeeklyVolume> weeklyVolumes = new ArrayList<>();
         for (String label : weekLabels) {
             weeklyVolumes.add(new WeeklyVolume(label, 0, 0, 0));
@@ -98,10 +89,6 @@ public final class StatisticsRepository {
         return weeklyVolumes;
     }
 
-    public List<MuscleGroupStat> getMuscleGroupStats() {
-        return getMuscleGroupStats(0, Long.MAX_VALUE);
-    }
-
     public List<MuscleGroupStat> getMuscleGroupStats(long startMs, long endMs) {
         List<MuscleGroupStat> list = new ArrayList<>();
         String query = "SELECT se.muscle_group, " +
@@ -136,7 +123,7 @@ public final class StatisticsRepository {
         return list;
     }
 
-    public List<TrainedExercise> getTrainedExercisesAdvanced() {
+    public List<TrainedExercise> getTrainedExercises() {
         List<TrainedExercise> list = new ArrayList<>();
         String q = "SELECT se.exercise_id, COALESCE(e.name,se.name) FROM session_exercise se " +
                    "JOIN workout_session s ON se.session_id=s.id LEFT JOIN exercise e ON e.id=se.exercise_id " +
@@ -151,7 +138,7 @@ public final class StatisticsRepository {
         return list;
     }
 
-    public List<ExerciseProgressEntry> getExerciseProgressAdvanced(Long exerciseId, String exerciseName) {
+    public List<ExerciseProgressEntry> getExerciseProgress(Long exerciseId, String exerciseName) {
         List<ExerciseProgressEntry> entries = new ArrayList<>();
 
         String where = (exerciseId != null) ?
@@ -202,58 +189,5 @@ public final class StatisticsRepository {
             else existing.getCompletedSets().addAll(entry.getCompletedSets());
         }
         return new ArrayList<>(bySession.values());
-    }
-
-    public List<String> getTrainedExerciseNames() {
-        List<String> names = new ArrayList<>();
-        String query = "SELECT DISTINCT se.name FROM " + WorkoutDbHelper.TABLE_SESSION_EX + " se " +
-                       "JOIN " + WorkoutDbHelper.TABLE_SESSION + " s ON se.session_id = s.id " +
-                       "WHERE s.status = " + Session.STATUS_COMPLETED + " " +
-                       "ORDER BY se.name COLLATE NOCASE ASC";
-        Cursor c = db.rawQuery(query, null);
-        while(c.moveToNext()) {
-            names.add(c.getString(0));
-        }
-        c.close();
-        return names;
-    }
-
-    public List<ExerciseProgressEntry> getExerciseProgress(String exerciseName) {
-        List<ExerciseProgressEntry> entries = new ArrayList<>();
-
-        String query = "SELECT s.id, s.start_time, se.id as se_id " +
-                       "FROM " + WorkoutDbHelper.TABLE_SESSION + " s " +
-                       "JOIN " + WorkoutDbHelper.TABLE_SESSION_EX + " se ON s.id = se.session_id " +
-                       "WHERE s.status = " + Session.STATUS_COMPLETED + " AND se.name = ? " +
-                       "ORDER BY CAST(s.start_time AS INTEGER) DESC";
-
-        Cursor c = db.rawQuery(query, new String[]{exerciseName});
-        while(c.moveToNext()) {
-            long sessionId = c.getLong(0);
-            long startTimeMs = TimeUtils.parseTimeMs(c.getString(1));
-            long seId = c.getLong(2);
-
-            List<WorkoutSet> sets = setRepository.getSetsForSessionExercise(seId);
-            List<WorkoutSet> completedSets = new ArrayList<>();
-            double totalWeight = 0;
-            int validWeightCount = 0;
-
-            for(WorkoutSet ws : sets) {
-                if(ws.isCompleted()) {
-                    completedSets.add(ws);
-                    if(ws.getWeight() != null) {
-                        totalWeight += ws.getWeight();
-                        validWeightCount++;
-                    }
-                }
-            }
-
-            if(!completedSets.isEmpty()) {
-                double avgWeight = validWeightCount > 0 ? totalWeight / validWeightCount : 0;
-                entries.add(new ExerciseProgressEntry(sessionId, startTimeMs, avgWeight, completedSets));
-            }
-        }
-        c.close();
-        return entries;
     }
 }

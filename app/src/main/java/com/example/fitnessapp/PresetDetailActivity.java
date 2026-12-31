@@ -141,7 +141,7 @@ public class PresetDetailActivity extends AppCompatActivity {
                 }
 
                 @Override
-                public void onDeleteClick(PresetExercise pe, int position) {
+                public void onDeleteClick(PresetExercise pe) {
                     query.run(repo -> repo.presets.deletePresetExercise(pe.getId()), deleted -> {
                         if (deleted) loadExercises();
                         else query.showError();

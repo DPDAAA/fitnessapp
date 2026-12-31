@@ -13,12 +13,10 @@ import java.util.List;
 public final class PresetRepository {
     private final SQLiteDatabase db;
     private final DatabaseWrites writes;
-    private final ExerciseRepository exerciseRepository;
 
-    PresetRepository(SQLiteDatabase db, DatabaseWrites writes, ExerciseRepository exerciseRepository) {
+    PresetRepository(SQLiteDatabase db, DatabaseWrites writes) {
         this.db = db;
         this.writes = writes;
-        this.exerciseRepository = exerciseRepository;
     }
 
     public boolean deletePreset(long presetId) {
@@ -93,10 +91,6 @@ public final class PresetRepository {
         return list;
     }
 
-    public long insertPresetExercise(PresetExercise pe) {
-        return appendPresetExercise(pe.getPresetId(), pe.getExerciseId());
-    }
-
     public long appendPresetExercise(long presetId, long exerciseId) {
         return writes.run(() -> appendPresetRow(presetId, exerciseId));
     }
@@ -128,49 +122,5 @@ public final class PresetRepository {
         }
         cursor.close();
         return list;
-    }
-
-    public int getPresetCount() {
-        Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + WorkoutDbHelper.TABLE_PRESET, null);
-        int count = 0;
-        if(c.moveToFirst()) count = c.getInt(0);
-        c.close();
-        return count;
-    }
-
-    // ================= LEGACY SHIMS (for UI compilation) =================
-
-    public List<TrainingDay> getAllDays() {
-        List<TrainingDay> days = new ArrayList<>();
-        List<WorkoutPreset> presets = getAllPresets();
-        for (WorkoutPreset p : presets) {
-            days.add(new TrainingDay(p.getId(), p.getName(), false));
-        }
-        return days;
-    }
-
-    public void updateTrainingDay(TrainingDay day) {
-        // No-op for now
-    }
-
-    public List<PlanExercise> getExercisesForDay(long dayId) {
-        List<PlanExercise> list = new ArrayList<>();
-        List<PresetExercise> presetExercises = getExercisesForPreset(dayId);
-        for (PresetExercise pe : presetExercises) {
-            list.add(new PlanExercise(pe.getId(), pe.getPresetId(), pe.getName(), pe.getMuscleGroup(), 0, 0, 0.0));
-        }
-        return list;
-    }
-
-    public long insertPlanExercise(long dayId, String name, String muscle, int sets, int reps, double weight) {
-        return writes.run(() -> {
-            long exerciseId = exerciseRepository.insertExercise(new Exercise(name, muscle));
-            if (exerciseId <= 0) return -1;
-            return appendPresetRow(dayId, exerciseId);
-        });
-    }
-
-    public int deletePlanExercise(long exerciseId) {
-        return deletePresetExercise(exerciseId) ? 1 : 0;
     }
 }

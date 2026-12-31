@@ -31,7 +31,7 @@ public class TrackingDataTest {
     @Test public void noteSurvivesSetEditsAndReopeningAndCanBeRemoved() {
         repo = new WorkoutRepository(context);
         long session = repo.sessions.startSession(null, "1000");
-        long exercise = repo.sessions.insertSessionExercise(new SessionExercise(session, null, "Rudern", "Rücken", 0));
+        long exercise = repo.sessions.appendSessionExercise(session, null, "Rudern", "Rücken");
         WorkoutSet set = new WorkoutSet(exercise, 1, 10, 30.0, false);
         set.setId(repo.sets.insertWorkoutSet(set));
         assertEquals(1, repo.sets.updateWorkoutSetNote(set.getId(), "Enger Griff\nSitz 3"));
@@ -42,7 +42,7 @@ public class TrackingDataTest {
         repo = new WorkoutRepository(context);
         assertEquals("Enger Griff\nSitz 3", repo.sets.getSetsForSessionExercise(exercise).get(0).getNote());
         repo.sessions.completeSession(session, "2000");
-        assertEquals("Enger Griff\nSitz 3", repo.statistics.getExerciseProgressAdvanced(null, "Rudern").get(0).getCompletedSets().get(0).getNote());
+        assertEquals("Enger Griff\nSitz 3", repo.statistics.getExerciseProgress(null, "Rudern").get(0).getCompletedSets().get(0).getNote());
         repo.sets.updateWorkoutSetNote(set.getId(), "");
         assertEquals("", repo.sets.getSetsForSessionExercise(exercise).get(0).getNote());
     }
@@ -50,7 +50,7 @@ public class TrackingDataTest {
     @Test public void statisticsExcludeActiveAndUncheckedSetsAndRespectBounds() {
         repo = new WorkoutRepository(context);
         long session = repo.sessions.startSession(null, "1000");
-        long exercise = repo.sessions.insertSessionExercise(new SessionExercise(session, null, "Rudern", "Rücken", 0));
+        long exercise = repo.sessions.appendSessionExercise(session, null, "Rudern", "Rücken");
         repo.sets.insertWorkoutSet(new WorkoutSet(exercise, 1, 10, 20.0, true));
         repo.sets.insertWorkoutSet(new WorkoutSet(exercise, 2, 8, null, true));
         repo.sets.insertWorkoutSet(new WorkoutSet(exercise, 3, 12, 0.0, true));
@@ -59,7 +59,7 @@ public class TrackingDataTest {
         long empty = repo.sessions.startSession(null, "2000");
         repo.sessions.completeSession(empty, "");
         long active = repo.sessions.startSession(null, "2500");
-        long activeExercise = repo.sessions.insertSessionExercise(new SessionExercise(active, null, "Test", "Brust", 0));
+        long activeExercise = repo.sessions.appendSessionExercise(active, null, "Test", "Brust");
         repo.sets.insertWorkoutSet(new WorkoutSet(activeExercise, 1, 99, 999.0, true));
 
         PeriodStats stats = repo.statistics.getPeriodStats(1000, 3000);
@@ -80,15 +80,15 @@ public class TrackingDataTest {
         repo = new WorkoutRepository(context);
         long id = repo.exercises.insertExercise(new Exercise("Rudern", "Rücken"));
         long session = repo.sessions.startSession(null, "1000");
-        long first = repo.sessions.insertSessionExercise(new SessionExercise(session, id, "Rudern", "Rücken", 0));
-        long second = repo.sessions.insertSessionExercise(new SessionExercise(session, id, "Rudern", "Rücken", 1));
+        long first = repo.sessions.appendSessionExercise(session, id, "Rudern", "Rücken");
+        long second = repo.sessions.appendSessionExercise(session, id, "Rudern", "Rücken");
         repo.sets.insertWorkoutSet(new WorkoutSet(first, 1, 10, 20.0, true));
         repo.sets.insertWorkoutSet(new WorkoutSet(second, 1, 8, 25.0, true));
         repo.sessions.completeSession(session, "2000");
         repo.exercises.updateExercise(new Exercise(id, "Kabelrudern", "Rücken"));
-        assertEquals(1, repo.statistics.getTrainedExercisesAdvanced().size());
-        assertEquals("Kabelrudern", repo.statistics.getTrainedExercisesAdvanced().get(0).getName());
-        java.util.List<ExerciseProgressEntry> entries = repo.statistics.getExerciseProgressAdvanced(id, "Kabelrudern");
+        assertEquals(1, repo.statistics.getTrainedExercises().size());
+        assertEquals("Kabelrudern", repo.statistics.getTrainedExercises().get(0).getName());
+        java.util.List<ExerciseProgressEntry> entries = repo.statistics.getExerciseProgress(id, "Kabelrudern");
         assertEquals(1, entries.size());
         assertEquals(2, entries.get(0).getCompletedSets().size());
         assertEquals(400, entries.get(0).getVolume(), 0.001);
@@ -100,7 +100,7 @@ public class TrackingDataTest {
         long first = repo.sessions.startSession(preset, "1000");
         repo.sessions.completeSession(first, "9001000");
         long second = repo.sessions.startSession(null, "10000000");
-        long exercise = repo.sessions.insertSessionExercise(new SessionExercise(second, null, "Test", "Brust", 0));
+        long exercise = repo.sessions.appendSessionExercise(second, null, "Test", "Brust");
         repo.sets.insertWorkoutSet(new WorkoutSet(exercise, 1, 10, 25.0, true));
         repo.sessions.completeSession(second, "19000001");
 
@@ -112,7 +112,7 @@ public class TrackingDataTest {
         assertEquals(0, repo.statistics.getPeriodStats(10000000, 20000000).timedWorkouts);
         assertEquals("Push", repo.sessions.getSessionSummaryById(first).getPresetName());
         assertNull(repo.sessions.getCompletedSessionsForTimeRange(0, 20000000).get(0).getPresetName());
-        WeeklyVolume week = repo.statistics.getWeeklyVolumesAdvanced(new long[]{0}, new String[]{"KW1"}).get(0);
+        WeeklyVolume week = repo.statistics.getWeeklyVolumes(new long[]{0}, new String[]{"KW1"}).get(0);
         assertEquals(1, week.getVolumeSets());
         assertEquals(250, week.getVolume(), 0.001);
     }
@@ -120,7 +120,7 @@ public class TrackingDataTest {
     @Test public void deletingMiddleSetRenumbersRemainingSetsAndSkipsEmptyHistory() {
         repo = new WorkoutRepository(context);
         long session = repo.sessions.startSession(null, "1000");
-        long exercise = repo.sessions.insertSessionExercise(new SessionExercise(session, null, "Rudern", "Rücken", 0));
+        long exercise = repo.sessions.appendSessionExercise(session, null, "Rudern", "Rücken");
         repo.sets.insertWorkoutSet(new WorkoutSet(exercise, 1, 10, 25.0, true));
         long middle = repo.sets.insertWorkoutSet(new WorkoutSet(exercise, 2, 8, 30.0, false));
         long last = repo.sets.insertWorkoutSet(new WorkoutSet(exercise, 3, 6, 32.5, true));
@@ -130,7 +130,7 @@ public class TrackingDataTest {
         assertEquals(2, repo.sets.getSetsForSessionExercise(exercise).get(1).getSetNumber());
         repo.sessions.completeSession(session, "2000");
         long empty = repo.sessions.startSession(null, "3000");
-        repo.sessions.insertSessionExercise(new SessionExercise(empty, null, "Rudern", "Rücken", 0));
+        repo.sessions.appendSessionExercise(empty, null, "Rudern", "Rücken");
         repo.sessions.completeSession(empty, "4000");
         assertEquals(last, repo.sets.getPreviousSetsForExercise(null, "Rudern").get(1).getId());
     }
@@ -138,7 +138,7 @@ public class TrackingDataTest {
     @Test public void copiedSetsAreOpenAndDoNotDuplicateOrCopyNotes() {
         repo = new WorkoutRepository(context);
         long session = repo.sessions.startSession(null, "1000");
-        long exercise = repo.sessions.insertSessionExercise(new SessionExercise(session, null, "Rudern", "Rücken", 0));
+        long exercise = repo.sessions.appendSessionExercise(session, null, "Rudern", "Rücken");
         WorkoutSet source = new WorkoutSet(3, 5, 2, 8, 42.5, true, "Alte Notiz");
         java.util.List<WorkoutSet> history = java.util.Arrays.asList(source, source);
         assertTrue(repo.sets.copyPreviousSets(exercise, history));

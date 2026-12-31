@@ -61,13 +61,13 @@ public class BackupSafetyTest {
                     "BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
             assertFalse(importer.executeRestore(inspect()).success);
             assertEquals("Original", openReader.presets.getPresetById(id).getName());
-            assertEquals(0, openReader.sessions.getWorkoutCount());
+            assertEquals(0, openReader.statistics.getPeriodStats(0, Long.MAX_VALUE).workouts);
             assertFalse(new SettingsManager(target).isKeepScreenOnEnabled());
             db.execSQL("DROP TRIGGER fail_import");
             BackupManager.RestoreMetadata preview = inspect();
             assertTrue(importer.executeRestore(preview).success);
             assertFalse(importer.executeRestore(preview).success);
-            assertEquals(1, openReader.sessions.getWorkoutCount());
+            assertEquals(1, openReader.statistics.getPeriodStats(0, Long.MAX_VALUE).workouts);
             assertEquals("Neu", openReader.presets.getAllPresets().get(0).getName());
             assertTrue(new SettingsManager(target).isKeepScreenOnEnabled());
         }

@@ -27,8 +27,8 @@ public class ExerciseEditingTest {
             long exerciseId = repo.exercises.insertExercise(new Exercise("Rudern", "Brust"));
             long firstPreset = repo.presets.insertPreset(new WorkoutPreset("A", "1000"));
             long secondPreset = repo.presets.insertPreset(new WorkoutPreset("B", "1000"));
-            repo.presets.insertPresetExercise(new PresetExercise(0, firstPreset, exerciseId, 0, "", ""));
-            repo.presets.insertPresetExercise(new PresetExercise(0, secondPreset, exerciseId, 0, "", ""));
+            repo.presets.appendPresetExercise(firstPreset, exerciseId);
+            repo.presets.appendPresetExercise(secondPreset, exerciseId);
             long sessionId = repo.sessions.startSession(firstPreset, "1000");
             assertTrue(sessionId > 0);
 

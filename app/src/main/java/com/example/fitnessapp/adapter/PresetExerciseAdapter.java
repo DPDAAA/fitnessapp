@@ -19,7 +19,7 @@ public class PresetExerciseAdapter extends RecyclerView.Adapter<PresetExerciseAd
 
     public interface OnItemInteractionListener {
         void onEditClick(PresetExercise exercise);
-        void onDeleteClick(PresetExercise exercise, int position);
+        void onDeleteClick(PresetExercise exercise);
     }
 
     public PresetExerciseAdapter(List<PresetExercise> exercises, OnItemInteractionListener listener) {
@@ -47,7 +47,7 @@ public class PresetExerciseAdapter extends RecyclerView.Adapter<PresetExerciseAd
         holder.btnDelete.setOnClickListener(v -> {
             int currentPos = holder.getAdapterPosition();
             if (currentPos != RecyclerView.NO_POSITION) {
-                listener.onDeleteClick(pe, currentPos);
+                listener.onDeleteClick(pe);
             }
         });
     }
@@ -57,12 +57,6 @@ public class PresetExerciseAdapter extends RecyclerView.Adapter<PresetExerciseAd
         return exercises.size();
     }
 
-    public void removeExercise(int position) {
-        exercises.remove(position);
-        for (int i = 0; i < exercises.size(); i++) exercises.get(i).setOrderIndex(i);
-        notifyItemRemoved(position);
-    }
-    
     public void swap(int fromPosition, int toPosition) {
         PresetExercise temp = exercises.remove(fromPosition);
         exercises.add(toPosition, temp);

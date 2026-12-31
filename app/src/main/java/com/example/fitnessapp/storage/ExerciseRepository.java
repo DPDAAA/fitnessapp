@@ -4,19 +4,17 @@ import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
-import com.example.fitnessapp.model.*;
+import com.example.fitnessapp.model.Exercise;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Exercise catalog and its links to presets. */
+/** Exercise catalog shared by presets and live workouts. */
 public final class ExerciseRepository {
     private final SQLiteDatabase db;
-    private final DatabaseWrites writes;
 
-    ExerciseRepository(SQLiteDatabase db, DatabaseWrites writes) {
+    ExerciseRepository(SQLiteDatabase db) {
         this.db = db;
-        this.writes = writes;
     }
 
     public long insertExercise(Exercise exercise) {
@@ -33,19 +31,6 @@ public final class ExerciseRepository {
         return db.update(WorkoutDbHelper.TABLE_EXERCISE, cv, WorkoutDbHelper.COL_EXERCISE_ID + " = ?", new String[]{String.valueOf(exercise.getId())});
     }
 
-    public boolean deleteExercise(long exerciseId) {
-        String[] args = {String.valueOf(exerciseId)};
-        return writes.run(() -> {
-            List<Long> presets = new ArrayList<>();
-            try (Cursor rows = db.rawQuery("SELECT DISTINCT preset_id FROM preset_exercise WHERE exercise_id=?", args)) {
-                while (rows.moveToNext()) presets.add(rows.getLong(0));
-            }
-            db.delete(WorkoutDbHelper.TABLE_PRESET_EX, WorkoutDbHelper.COL_PRESET_EX_EXERCISE_ID + "=?", args);
-            for (long presetId : presets) writes.normalizeOrder(WorkoutDbHelper.TABLE_PRESET_EX, "preset_id", presetId);
-            return db.delete(WorkoutDbHelper.TABLE_EXERCISE, WorkoutDbHelper.COL_EXERCISE_ID + "=?", args);
-        }) == 1;
-    }
-
     public List<Exercise> getAllExercises() {
         List<Exercise> list = new ArrayList<>();
         Cursor cursor = db.query(WorkoutDbHelper.TABLE_EXERCISE, null, null, null, null, null, WorkoutDbHelper.COL_EXERCISE_NAME + " ASC");
@@ -58,13 +43,5 @@ public final class ExerciseRepository {
         }
         cursor.close();
         return list;
-    }
-
-    public int getExerciseCount() {
-        Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + WorkoutDbHelper.TABLE_EXERCISE, null);
-        int count = 0;
-        if(c.moveToFirst()) count = c.getInt(0);
-        c.close();
-        return count;
     }
 }

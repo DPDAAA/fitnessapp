@@ -50,7 +50,7 @@ public class StatsExerciseProgressFragment extends Fragment {
         TextView tvTitle = view.findViewById(R.id.tv_exercise_title);
         tvTitle.setText(exName);
         
-        query.load(repo -> repo.statistics.getExerciseProgressAdvanced(exId, exName), entries -> {
+        query.load(repo -> repo.statistics.getExerciseProgress(exId, exName), entries -> {
             SettingsManager settingsManager = new SettingsManager(requireContext());
         
             RecyclerView recycler = view.findViewById(R.id.recycler_progress_entries);

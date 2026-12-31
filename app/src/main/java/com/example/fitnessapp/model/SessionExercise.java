@@ -17,14 +17,6 @@ public class SessionExercise {
         this.orderIndex = orderIndex;
     }
 
-    public SessionExercise(long sessionId, Long exerciseId, String name, String muscleGroup, int orderIndex) {
-        this.sessionId = sessionId;
-        this.exerciseId = exerciseId;
-        this.name = name;
-        this.muscleGroup = muscleGroup;
-        this.orderIndex = orderIndex;
-    }
-
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }
     public long getSessionId() { return sessionId; }

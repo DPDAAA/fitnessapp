@@ -33,7 +33,7 @@ public class WorkoutTransactionTest {
         for (int i = 0; i < 2; i++) {
             String name = "Test" + i;
             long id = repo.exercises.insertExercise(new Exercise(name, "Brust"));
-            assertTrue(repo.presets.insertPresetExercise(new PresetExercise(0, preset, id, i, name, "Brust")) > 0);
+            assertTrue(repo.presets.appendPresetExercise(preset, id) > 0);
         }
     }
 
@@ -59,7 +59,7 @@ public class WorkoutTransactionTest {
         assertEquals("Push", repo.sessions.getSessionSummaryById(session).getPresetName());
         assertEquals("Grip", repo.sets.getSetsForSessionExercise(exercise.getId()).get(0).getNote());
         assertEquals(200.0, repo.statistics.getPeriodStats(0, 3000).volume, 0.001);
-        assertEquals(1, repo.statistics.getExerciseProgressAdvanced(exercise.getExerciseId(), exercise.getName()).size());
+        assertEquals(1, repo.statistics.getExerciseProgress(exercise.getExerciseId(), exercise.getName()).size());
     }
 
     @Test public void failedSecondExerciseRollsBackSessionAndAllowsRetry() {
@@ -113,10 +113,13 @@ public class WorkoutTransactionTest {
         assertTrue(repo.sets.getSetsForSessionExercise(id).isEmpty());
     }
 
-    @Test public void invalidPlanDoesNotLeaveAnOrphanExercise() {
-        int count = repo.exercises.getAllExercises().size();
-        assertEquals(-1, repo.presets.insertPlanExercise(-999, "Invalid", "Brust", 3, 10, 20));
-        assertEquals(count, repo.exercises.getAllExercises().size());
+    @Test public void invalidExerciseDoesNotCommitPendingReordering() {
+        db.execSQL("UPDATE preset_exercise SET order_index=order_index+5");
+        assertEquals(-1, repo.presets.appendPresetExercise(preset, -999));
+        List<PresetExercise> plan = repo.presets.getExercisesForPreset(preset);
+        assertEquals(2, plan.size());
+        assertEquals(5, plan.get(0).getOrderIndex());
+        assertEquals(6, plan.get(1).getOrderIndex());
     }
 
     @Test public void deletingThenAppendingKeepsPresetAndSessionOrderDense() {
