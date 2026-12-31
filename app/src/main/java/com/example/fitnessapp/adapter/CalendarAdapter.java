@@ -38,25 +38,17 @@ public class CalendarAdapter extends RecyclerView.Adapter<CalendarAdapter.ViewHo
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         CalendarDay day = days.get(position);
         
-        if (day.getDay() == 0 || !day.isCurrentMonth()) {
-            holder.tvDayNumber.setText("");
-            holder.cardDay.setCardBackgroundColor(ContextCompat.getColor(holder.itemView.getContext(), android.R.color.transparent));
-            holder.itemView.setOnClickListener(null);
-            return;
-        }
-
-        holder.tvDayNumber.setText(String.valueOf(day.getDay()));
-        
-        if (day.getSessions() != null && !day.getSessions().isEmpty()) {
-            // Training day -> green
-            holder.cardDay.setCardBackgroundColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.dark_red_light)); // Using red for brand consistency, or green if preferred. Given instructions asked for "Grün", let's use a green color. Wait, instructions said "Grün". Let's add a green color dynamically or use standard. Let's use a nice dark green.
-            holder.cardDay.setCardBackgroundColor(android.graphics.Color.parseColor("#2E7D32")); // Material Green 800
-        } else {
-            // No training -> gray
-            holder.cardDay.setCardBackgroundColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.black_surface_light));
-        }
-
-        holder.itemView.setOnClickListener(v -> listener.onDayClick(day));
+        View cell = holder.itemView;
+        boolean visible = day.isCurrentMonth();
+        int count = day.getSessions().size();
+        int color = !visible ? android.R.color.transparent
+                : count > 0 ? R.color.calendar_trained : R.color.black_surface_light;
+        holder.cardDay.setCardBackgroundColor(ContextCompat.getColor(cell.getContext(), color));
+        holder.tvDayNumber.setText(visible ? String.valueOf(day.getDay()) : "");
+        cell.setContentDescription(count == 0 ? null : cell.getContext().getString(R.string.calendar_day_training,
+                day.getDay(), cell.getResources().getQuantityString(R.plurals.workout_count, count, count)));
+        cell.setOnClickListener(count == 0 ? null : v -> listener.onDayClick(day));
+        cell.setClickable(count > 0);
     }
 
     @Override
@@ -65,8 +57,12 @@ public class CalendarAdapter extends RecyclerView.Adapter<CalendarAdapter.ViewHo
     }
     
     public void updateData(List<CalendarDay> newDays) {
-        this.days = newDays;
-        notifyDataSetChanged();
+        int oldSize = days.size();
+        days = newDays;
+        int shared = Math.min(oldSize, days.size());
+        notifyItemRangeChanged(0, shared);
+        if (oldSize > shared) notifyItemRangeRemoved(shared, oldSize - shared);
+        if (days.size() > shared) notifyItemRangeInserted(shared, days.size() - shared);
     }
 
     static class ViewHolder extends RecyclerView.ViewHolder {

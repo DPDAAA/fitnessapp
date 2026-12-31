@@ -65,8 +65,10 @@ public class SessionDetailExerciseAdapter extends RecyclerView.Adapter<SessionDe
             String rStr = set.getReps() != null ? String.valueOf(set.getReps()) : "-";
 
             tvWeight.setText(wStr);
-            tvReps.setText(rStr + " Reps");
+            tvReps.setText(setView.getContext().getString(R.string.set_reps, rStr));
 
+            imgCheck.setContentDescription(setView.getContext().getString(
+                    set.isCompleted() ? R.string.set_completed : R.string.set_incomplete));
             if (set.isCompleted()) {
                 imgCheck.setColorFilter(holder.itemView.getContext().getResources().getColor(R.color.dark_red, null));
             } else {

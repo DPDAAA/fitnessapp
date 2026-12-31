@@ -16,13 +16,11 @@ import com.example.fitnessapp.R;
 import com.example.fitnessapp.SessionDetailActivity;
 import com.example.fitnessapp.adapter.CalendarAdapter;
 import com.example.fitnessapp.model.CalendarDay;
-import com.example.fitnessapp.model.SessionSummary;
+import com.example.fitnessapp.util.WorkoutCalendar;
 
-import com.example.fitnessapp.util.TimeUtils;
-
-import java.util.ArrayList;
+import java.text.SimpleDateFormat;
 import java.util.Calendar;
-import java.util.List;
+import java.util.Locale;
 
 public class StatsHistoryFragment extends Fragment {
     
@@ -83,76 +81,21 @@ public class StatsHistoryFragment extends Fragment {
     }
 
     private void loadCalendar() {
-        updateMonthLabel();
-        
-        // Find start and end timestamps for the query
-        long startOfMonthMs = currentDisplayMonth.getTimeInMillis();
-        
-        Calendar endCal = (Calendar) currentDisplayMonth.clone();
-        endCal.add(Calendar.MONTH, 1);
-        long endOfMonthMs = endCal.getTimeInMillis();
-        
-        // Fetch all completed sessions for this month from DB (using new efficient method)
-        query.load(repo -> repo.sessions.getCompletedSessionsForTimeRange(startOfMonthMs, endOfMonthMs), monthSessions -> {
-        
-            List<CalendarDay> calendarDays = buildCalendarGrid(currentDisplayMonth, monthSessions);
-        
+        Calendar first = (Calendar) currentDisplayMonth.clone();
+        tvMonthYear.setText(new SimpleDateFormat("MMMM yyyy", Locale.GERMANY).format(first.getTime()));
+        Calendar next = (Calendar) first.clone();
+        next.add(Calendar.MONTH, 1);
+        query.load(repo -> WorkoutCalendar.month(first, repo.sessions.getCompletedSessionsForTimeRange(
+                first.getTimeInMillis(), next.getTimeInMillis())), days -> {
             if (adapter == null) {
-                adapter = new CalendarAdapter(calendarDays, this::onDayClicked);
+                adapter = new CalendarAdapter(days, this::onDayClicked);
                 recycler.setAdapter(adapter);
             } else {
-                adapter.updateData(calendarDays);
+                adapter.updateData(days);
             }
         });
     }
-    
-    private void updateMonthLabel() {
-        String[] months = {"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"};
-        int month = currentDisplayMonth.get(Calendar.MONTH);
-        int year = currentDisplayMonth.get(Calendar.YEAR);
-        tvMonthYear.setText(months[month] + " " + year);
-    }
-    
-    private List<CalendarDay> buildCalendarGrid(Calendar monthStart, List<SessionSummary> sessions) {
-        List<CalendarDay> days = new ArrayList<>();
-        
-        Calendar cal = (Calendar) monthStart.clone();
-        
-        // Find what day of week the 1st is (1=Sunday, 2=Monday, ..., 7=Saturday)
-        int firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK);
-        
-        // Convert to German logic (1=Monday, ..., 7=Sunday)
-        int offset = firstDayOfWeek - 2; 
-        if (offset < 0) offset += 7;
-        
-        // Add empty days for previous month
-        for (int i = 0; i < offset; i++) {
-            days.add(new CalendarDay(0, false, new ArrayList<>()));
-        }
-        
-        int maxDays = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
-        
-        for (int day = 1; day <= maxDays; day++) {
-            // Check if any sessions fall on this day
-            List<SessionSummary> daySessions = new ArrayList<>();
-            for (SessionSummary s : sessions) {
-                Calendar sCal = Calendar.getInstance();
-                sCal.setTimeInMillis(TimeUtils.parseTimeMs(s.getStartTime()));
-                if (sCal.get(Calendar.DAY_OF_MONTH) == day) {
-                    daySessions.add(s);
-                }
-            }
-            days.add(new CalendarDay(day, true, daySessions));
-        }
-        
-        // Fill remaining days of the last week to complete the grid (optional, but looks cleaner)
-        while (days.size() % 7 != 0) {
-            days.add(new CalendarDay(0, false, new ArrayList<>()));
-        }
-        
-        return days;
-    }
-    
+
     private void onDayClicked(CalendarDay day) {
         if (!day.isCurrentMonth() || day.getSessions().isEmpty()) return;
         

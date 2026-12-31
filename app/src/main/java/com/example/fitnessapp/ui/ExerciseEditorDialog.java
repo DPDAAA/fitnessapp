@@ -2,7 +2,6 @@ package com.example.fitnessapp.ui;
 
 import android.app.Dialog;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
@@ -39,7 +38,7 @@ public class ExerciseEditorDialog extends DialogFragment {
         WorkoutQuery query = new WorkoutQuery(requireContext(), this);
         Bundle args = requireArguments();
         long id = args.getLong("id");
-        View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_create_exercise, null);
+        View view = getLayoutInflater().inflate(R.layout.dialog_create_exercise, null);
         ((TextView) view.findViewById(R.id.tv_editor_title)).setText(
                 id == 0 ? R.string.exercise_create : R.string.exercise_edit);
         view.findViewById(R.id.tv_edit_scope).setVisibility(id == 0 ? View.GONE : View.VISIBLE);

@@ -54,12 +54,12 @@ public class StatsVolumeFragment extends Fragment {
             TextView value = row.findViewById(R.id.tv_week_volume);
             TextView details = row.findViewById(R.id.tv_week_details);
             ProgressBar bar = row.findViewById(R.id.week_bar);
-            label.setText(week.getWeekLabel() + (i == weeks.size() - 1 ? " · laufend" : ""));
+            label.setText(i == weeks.size() - 1 ? getString(R.string.week_current, week.getWeekLabel()) : week.getWeekLabel());
             value.setText(week.getVolumeSets() == 0 ? "–" : SettingsManager.formatVolume(week.getVolume()));
             bar.setProgress(max == 0 ? 0 : (int) Math.round(100 * week.getVolume() / max));
             int n = week.getWorkouts();
-            details.setText(n == 0 ? "Kein Training" : n + (n == 1 ? " Training" : " Trainings")
-                    + " · Sätze gewertet  " + week.getVolumeSets() + "/" + week.getSets());
+            details.setText(n == 0 ? getString(R.string.week_none) : getString(R.string.week_details,
+                    getResources().getQuantityString(R.plurals.workout_count, n, n), week.getVolumeSets(), week.getSets()));
             rows.addView(row);
         }
     }

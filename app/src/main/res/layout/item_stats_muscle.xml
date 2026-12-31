@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -26,7 +27,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Brust"
+                tools:text="Brust"
                 android:textColor="@color/text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -35,7 +36,7 @@
                 android:id="@+id/tv_muscle_volume"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="4500 kg"
+                tools:text="4500 kg"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -60,7 +61,7 @@
                 android:id="@+id/tv_muscle_percentage"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="25%"
+                tools:text="25%"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
@@ -73,7 +74,7 @@
                 android:id="@+id/tv_muscle_stats"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="12 Workouts • 36 Sätze"
+                tools:text="12 Workouts • 36 Sätze"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>

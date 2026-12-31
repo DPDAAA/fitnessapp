@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/black_background"
     android:padding="16dp">
 
     <LinearLayout
@@ -18,12 +18,13 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Preset Name"
+            tools:text="Preset Name"
             android:textSize="28sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary" />
         <ImageButton
             android:id="@+id/btn_edit_name"
+            android:contentDescription="@string/preset_rename"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@android:drawable/ic_menu_edit"
@@ -32,6 +33,7 @@
             android:padding="8dp"/>
         <ImageButton
             android:id="@+id/btn_delete_preset"
+            android:contentDescription="@string/preset_delete"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@drawable/ic_delete"
@@ -45,7 +47,7 @@
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:layout_below="@id/layout_top"
-        android:text="Training mit Preset starten"
+        android:text="@string/preset_start"
         android:backgroundTint="@color/dark_red"
         android:textColor="@color/text_primary"
         app:cornerRadius="8dp"
@@ -56,7 +58,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_below="@id/btn_start_workout"
-        android:text="Übungen"
+        android:text="@string/preset_exercises"
         android:textSize="18sp"
         android:textStyle="bold"
         android:textColor="@color/text_primary"
@@ -72,6 +74,7 @@
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_add_exercise"
+        android:contentDescription="@string/active_add"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"

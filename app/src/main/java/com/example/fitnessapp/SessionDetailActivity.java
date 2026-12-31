@@ -68,11 +68,12 @@ public class SessionDetailActivity extends AppCompatActivity {
 
             SettingsManager settingsManager = new SettingsManager(this);
 
-            tvStats.setText(
-                summary.getExerciseCount() + " Übungen • " +
-                summary.getCompletedSets() + " Sätze • " +
-                SettingsManager.formatVolume(summary.getTotalVolume())
-            );
+            int exercises = summary.getExerciseCount();
+            int sets = summary.getCompletedSets();
+            tvStats.setText(getString(R.string.session_summary,
+                    getResources().getQuantityString(R.plurals.exercise_count, exercises, exercises),
+                    getResources().getQuantityString(R.plurals.set_count, sets, sets),
+                    SettingsManager.formatVolume(summary.getTotalVolume())));
 
             RecyclerView recycler = findViewById(R.id.recycler_detail_exercises);
             recycler.setLayoutManager(new LinearLayoutManager(this));

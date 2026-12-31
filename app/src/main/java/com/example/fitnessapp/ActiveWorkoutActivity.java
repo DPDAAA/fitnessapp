@@ -151,8 +151,8 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
 
         findViewById(R.id.btn_finish_workout).setOnClickListener(v -> {
             new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Training beenden?")
-                .setPositiveButton("Beenden", (d, w) -> {
+                .setTitle(R.string.workout_finish_question)
+                .setPositiveButton(R.string.active_finish, (d, w) -> {
                     long sessionId = session.getId();
                     String end = String.valueOf(System.currentTimeMillis());
                     setBusy(true);
@@ -167,7 +167,7 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                     }, () -> { setBusy(false); query.showError(); });
                 })
 
-                .setNegativeButton("Abbrechen", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
         });
         

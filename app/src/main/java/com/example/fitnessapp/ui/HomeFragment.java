@@ -91,15 +91,15 @@ public class HomeFragment extends Fragment {
         } else {
             date.setText(dateOf(last, "EEEE, d. MMMM yyyy"));
             preset.setText(nameOf(last));
-            stats.setText(getString(R.string.home_last_counts, count(last.getExerciseCount(), "Übung", "Übungen"),
-                    count(last.getCompletedSets(), "Satz", "Sätze")));
+            stats.setText(getString(R.string.home_last_counts, count(last.getExerciseCount(), R.plurals.exercise_count),
+                    count(last.getCompletedSets(), R.plurals.set_count)));
         }
 
         LinearLayout rows = view.findViewById(R.id.week_rows);
         rows.removeAllViews();
         TextView title = addRow(rows);
-        title.setText(data.week.isEmpty() ? "Diese Woche noch kein Training."
-                : count(data.week.size(), "Training", "Trainings") + " seit Montag");
+        title.setText(data.week.isEmpty() ? getString(R.string.home_week_empty)
+                : getString(R.string.home_since_monday, count(data.week.size(), R.plurals.workout_count)));
         title.setTextColor(requireContext().getColor(R.color.text_secondary));
         for (SessionSummary session : data.week) {
             TextView row = addRow(rows);
@@ -114,8 +114,8 @@ public class HomeFragment extends Fragment {
         return row;
     }
 
-    private String count(int n, String one, String many) {
-        return n + " " + (n == 1 ? one : many);
+    private String count(int n, @androidx.annotation.PluralsRes int resource) {
+        return getResources().getQuantityString(resource, n, n);
     }
 
     private String nameOf(SessionSummary session) {

@@ -58,15 +58,16 @@ public class StatsExerciseProgressFragment extends Fragment {
             recycler.setAdapter(new ExerciseProgressAdapter(entries, settingsManager));
         
             TextView summary = view.findViewById(R.id.stats_exercise_summary);
-            if (entries.isEmpty()) summary.setText("Noch keine abgeschlossenen Sätze.");
+            if (entries.isEmpty()) summary.setText(R.string.exercise_empty);
             else {
                 ExerciseProgressEntry latest = entries.get(0);
                 double record = 0;
                 for (ExerciseProgressEntry entry : entries) record = Math.max(record, entry.getMaxWeight());
-                String text = entries.size() + " Trainings dokumentiert" +
-                        "\nZuletzt: " + describe(latest, settingsManager);
-                if (entries.size() > 1) text += "\nDavor: " + describe(entries.get(1), settingsManager);
-                if (record > 0) text += "\nHöchstes dokumentiertes Gewicht: " + settingsManager.formatWeightDisplay(record);
+                int count = entries.size();
+                String text = getString(R.string.progress_recorded,
+                        getResources().getQuantityString(R.plurals.workout_count, count, count), describe(latest, settingsManager));
+                if (count > 1) text = getString(R.string.progress_previous, text, describe(entries.get(1), settingsManager));
+                if (record > 0) text = getString(R.string.progress_record, text, settingsManager.formatWeightDisplay(record));
                 summary.setText(text);
             }
             setupChart(view, entries, settingsManager);
@@ -75,8 +76,11 @@ public class StatsExerciseProgressFragment extends Fragment {
     
     private String describe(ExerciseProgressEntry entry, SettingsManager settings) {
         com.example.fitnessapp.model.WorkoutSet best = entry.getHeaviestSet();
-        return (best == null ? "Gewicht/Wdh. unvollständig" : settings.formatWeightDisplay(best.getWeight()) + " × " + best.getReps())
-                + " · " + entry.getCompletedSets().size() + " Sätze · " + entry.getTotalReps() + " Wdh. gesamt";
+        String weight = best == null ? getString(R.string.progress_missing)
+                : settings.formatWeightDisplay(best.getWeight()) + " × " + best.getReps();
+        int count = entry.getCompletedSets().size();
+        return getString(R.string.progress_description, weight,
+                getResources().getQuantityString(R.plurals.set_count, count, count), entry.getTotalReps());
     }
 
     private void setupChart(View view, List<ExerciseProgressEntry> entries, SettingsManager settingsManager) {
@@ -139,7 +143,7 @@ public class StatsExerciseProgressFragment extends Fragment {
             bar.setLayoutParams(barParams);
             
             column.setOnClickListener(v -> {
-                Toast.makeText(requireContext(), TimeUtils.formatDate(e.getStartTimeMs()) + ": max. " + settingsManager.formatWeightDisplay(e.getMaxWeight()), Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), getString(R.string.progress_max, TimeUtils.formatDate(e.getStartTimeMs()), settingsManager.formatWeightDisplay(e.getMaxWeight())), Toast.LENGTH_SHORT).show();
             });
             
             column.addView(bar);

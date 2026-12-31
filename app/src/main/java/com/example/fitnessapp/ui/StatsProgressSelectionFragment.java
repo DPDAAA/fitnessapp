@@ -43,7 +43,7 @@ public class StatsProgressSelectionFragment extends Fragment {
         
             if (exercises.isEmpty()) {
                 if (getContext() != null) {
-                    Toast.makeText(getContext(), "Noch keine abgeschlossenen Übungen vorhanden.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(getContext(), R.string.progress_none, Toast.LENGTH_LONG).show();
                 }
             } else {
                 recycler.setAdapter(new TrainedExerciseAdapter(exercises));

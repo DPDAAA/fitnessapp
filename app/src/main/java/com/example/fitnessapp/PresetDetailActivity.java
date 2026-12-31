@@ -90,15 +90,15 @@ public class PresetDetailActivity extends AppCompatActivity {
         
         findViewById(R.id.btn_delete_preset).setOnClickListener(v -> {
             new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                    .setTitle("Preset löschen")
-                    .setMessage("Möchtest du dieses Preset wirklich löschen? Historische Trainings bleiben erhalten.")
-                    .setPositiveButton("Löschen", (d, w) -> {
+                    .setTitle(R.string.preset_delete)
+                    .setMessage(R.string.preset_delete_message)
+                    .setPositiveButton(R.string.action_delete, (d, w) -> {
                         query.run(repo -> repo.presets.deletePreset(presetId), deleted -> {
                             if (deleted) finish();
                             else query.showError();
                         });
                     })
-                    .setNegativeButton("Abbrechen", null)
+                    .setNegativeButton(R.string.action_cancel, null)
                     .show();
         });
 
@@ -112,7 +112,7 @@ public class PresetDetailActivity extends AppCompatActivity {
             query.run(repo -> repo.sessions.startSession(presetId, String.valueOf(System.currentTimeMillis())), id -> {
                 v.setEnabled(true);
                 if (id <= 0) {
-                    Toast.makeText(this, "Start fehlgeschlagen. Läuft bereits ein Training?", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.workout_start_failed, Toast.LENGTH_SHORT).show();
                     return;
                 }
                 startActivity(new Intent(this, ActiveWorkoutActivity.class));

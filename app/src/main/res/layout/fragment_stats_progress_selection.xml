@@ -3,13 +3,12 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp"
-    android:background="@color/black_background">
+    android:padding="16dp">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Übung auswählen"
+        android:text="@string/exercise_pick"
         android:textSize="28sp"
         android:textStyle="bold"
         android:textColor="@color/text_primary"

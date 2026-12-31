@@ -10,7 +10,7 @@
         android:id="@+id/tv_editor_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Neue Übung"
+        android:text="@string/exercise_create"
         android:textColor="@color/text_primary"
         android:textSize="20sp"
         android:textStyle="bold"
@@ -29,10 +29,11 @@
         android:id="@+id/edit_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Übungsname"
+        android:hint="@string/exercise_name_hint"
         android:textColorHint="@color/text_secondary"
         android:textColor="@color/text_primary"
         android:backgroundTint="@color/dark_red_light"
+        android:importantForAutofill="no"
         android:inputType="textCapWords" />
 
     <Spinner
@@ -55,14 +56,14 @@
             style="?android:attr/buttonBarButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Abbrechen"
+            android:text="@string/action_cancel"
             android:textColor="@color/text_secondary"/>
 
         <Button
             android:id="@+id/btn_save"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Speichern"
+            android:text="@string/action_save"
             android:backgroundTint="@color/dark_red"
             android:textColor="@color/text_primary"
             android:layout_marginStart="8dp"/>

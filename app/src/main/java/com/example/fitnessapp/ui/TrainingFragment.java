@@ -34,7 +34,7 @@ public class TrainingFragment extends Fragment {
             query.run(repo -> repo.sessions.startSession(null, String.valueOf(System.currentTimeMillis())), id -> {
                 v.setEnabled(true);
                 if (id > 0) startActivity(new Intent(requireContext(), ActiveWorkoutActivity.class));
-                else Toast.makeText(requireContext(), "Start fehlgeschlagen. Läuft bereits ein Training?", Toast.LENGTH_SHORT).show();
+                else Toast.makeText(requireContext(), R.string.workout_start_failed, Toast.LENGTH_SHORT).show();
             }, () -> { v.setEnabled(true); query.showError(); });
         });
 

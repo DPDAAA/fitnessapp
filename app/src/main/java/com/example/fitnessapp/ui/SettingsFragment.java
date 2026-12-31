@@ -73,7 +73,7 @@ public class SettingsFragment extends Fragment {
         view.findViewById(R.id.btn_backup_create).setOnClickListener(v -> {
             query.load(repo -> repo.sessions.getActiveSession() != null, active -> {
                 if (active) {
-                    Toast.makeText(getContext(), "Bitte beende zuerst das aktive Training.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(getContext(), R.string.backup_active, Toast.LENGTH_LONG).show();
                     return;
                 }
                 createBackupLauncher.launch("fitnessapp_backup.zip");
@@ -83,7 +83,7 @@ public class SettingsFragment extends Fragment {
         view.findViewById(R.id.btn_backup_restore).setOnClickListener(v -> {
             query.load(repo -> repo.sessions.getActiveSession() != null, active -> {
                 if (active) {
-                    Toast.makeText(getContext(), "Bitte beende zuerst das aktive Training.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(getContext(), R.string.backup_active, Toast.LENGTH_LONG).show();
                     return;
                 }
                 restoreBackupLauncher.launch(new String[]{"application/zip", "application/octet-stream"});
@@ -151,10 +151,10 @@ public class SettingsFragment extends Fragment {
                 + "Trainings: " + meta.workouts + " · Übungen: " + meta.exercises
                 + " · Presets: " + meta.presets + "\n\nDas Backup ersetzt alle lokalen Trainingsdaten.";
         confirmation = new AlertDialog.Builder(requireContext(), android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Backup wiederherstellen?")
+                .setTitle(R.string.backup_restore_question)
                 .setMessage(msg)
-                .setNegativeButton("Abbrechen", null)
-                .setPositiveButton("Wiederherstellen", (dialog, which) -> {
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_restore, (dialog, which) -> {
                     // The worker now owns the snapshot, including cleanup after rotation.
                     confirmation.setOnDismissListener(null);
                     confirmation = null;

@@ -69,10 +69,12 @@ public class StatsMuscleFragment extends Fragment {
             holder.tvVolume.setText(SettingsManager.formatVolume(stat.getVolume()));
             
             int percent = (int) Math.round(stat.getSetPercentage());
-            holder.tvPercentage.setText(percent + "% der Sätze");
+            holder.tvPercentage.setText(getString(R.string.muscle_percent, percent));
             holder.progressBar.setProgress(percent);
             
-            holder.tvStats.setText(stat.getWorkouts() + " Workouts • " + stat.getSets() + " Sätze");
+            holder.tvStats.setText(getString(R.string.muscle_summary,
+                    getResources().getQuantityString(R.plurals.workout_count, stat.getWorkouts(), stat.getWorkouts()),
+                    getResources().getQuantityString(R.plurals.set_count, stat.getSets(), stat.getSets())));
         }
 
         @Override

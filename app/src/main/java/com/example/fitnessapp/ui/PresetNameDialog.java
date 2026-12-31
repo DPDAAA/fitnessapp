@@ -27,20 +27,20 @@ public class PresetNameDialog extends DialogFragment {
         EditText input = new EditText(requireContext());
         input.setId(android.R.id.input);
         input.setText(name);
-        input.setHint("Preset Name");
+        input.setHint(R.string.preset_name_hint);
         input.setTextColor(getResources().getColor(R.color.text_primary, null));
         input.setHintTextColor(getResources().getColor(R.color.text_secondary, null));
         return new AlertDialog.Builder(requireContext(), android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle(name == null ? "Neues Preset" : "Preset umbenennen")
+                .setTitle(name == null ? R.string.preset_create : R.string.preset_rename)
                 .setView(input)
-                .setPositiveButton(name == null ? "Erstellen" : "Speichern", (dialog, which) -> {
+                .setPositiveButton(name == null ? R.string.action_create : R.string.action_save, (dialog, which) -> {
                     String value = input.getText().toString().trim();
                     if (value.isEmpty()) return;
                     Bundle result = new Bundle();
                     result.putString("name", value);
                     getParentFragmentManager().setFragmentResult(RESULT, result);
                 })
-                .setNegativeButton("Abbrechen", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .create();
     }
 }

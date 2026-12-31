@@ -34,7 +34,11 @@ public class ExerciseProgressAdapter extends RecyclerView.Adapter<ExerciseProgre
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         ExerciseProgressEntry entry = entries.get(position);
-        holder.tvDate.setText(TimeUtils.formatDate(entry.getStartTimeMs()) + " · " + setsSummary(entry));
+        int count = entry.getCompletedSets().size();
+        holder.tvDate.setText(holder.itemView.getContext().getString(R.string.progress_summary,
+                TimeUtils.formatDate(entry.getStartTimeMs()),
+                holder.itemView.getResources().getQuantityString(R.plurals.set_count, count, count),
+                entry.getTotalReps(), entry.getHeaviestSet() == null ? "–" : SettingsManager.formatVolume(entry.getVolume())));
         
         holder.setsContainer.removeAllViews();
         List<WorkoutSet> sets = entry.getCompletedSets();
@@ -60,15 +64,10 @@ public class ExerciseProgressAdapter extends RecyclerView.Adapter<ExerciseProgre
             String rStr = set.getReps() != null ? String.valueOf(set.getReps()) : "-";
             
             tvWeight.setText(wStr);
-            tvReps.setText(rStr + " Reps");
+            tvReps.setText(setView.getContext().getString(R.string.set_reps, rStr));
             
             holder.setsContainer.addView(setView);
         }
-    }
-
-    private String setsSummary(ExerciseProgressEntry entry) {
-        return entry.getCompletedSets().size() + " Sätze · " + entry.getTotalReps() + " Wdh.\nVolumen: "
-                + (entry.getHeaviestSet() == null ? "–" : SettingsManager.formatVolume(entry.getVolume()));
     }
 
     @Override

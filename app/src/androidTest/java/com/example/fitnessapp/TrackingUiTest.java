@@ -24,6 +24,7 @@ import static org.junit.Assert.assertTrue;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.example.fitnessapp.model.WorkoutSet;
 import com.example.fitnessapp.ui.SetNoteDialog;
+import com.example.fitnessapp.ui.ExerciseEditorDialog;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import static androidx.test.espresso.Espresso.onView;
@@ -34,6 +35,28 @@ import static androidx.test.espresso.matcher.ViewMatchers.*;
 
 @RunWith(AndroidJUnit4.class)
 public class TrackingUiTest {
+    @Test public void exerciseEditorRestoresNameAndMuscle() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                ExerciseEditorDialog editor = ExerciseEditorDialog.newInstance(0, "", "");
+                editor.showNow(activity.getSupportFragmentManager(), "exercise_test");
+                EditText name = editor.requireDialog().findViewById(R.id.edit_name);
+                android.widget.Spinner muscle = editor.requireDialog().findViewById(R.id.spinner_muscle);
+                name.setText("Kabelzug");
+                muscle.setSelection(1);
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                DialogFragment editor = (DialogFragment) activity.getSupportFragmentManager()
+                        .findFragmentByTag("exercise_test");
+                EditText name = editor.requireDialog().findViewById(R.id.edit_name);
+                android.widget.Spinner muscle = editor.requireDialog().findViewById(R.id.spinner_muscle);
+                assertEquals("Kabelzug", name.getText().toString());
+                assertEquals(1, muscle.getSelectedItemPosition());
+            });
+        }
+    }
+
     @Test public void noteDraftSurvivesActivityRecreation() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {

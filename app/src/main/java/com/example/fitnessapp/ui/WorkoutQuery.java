@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleEventObserver;
 import androidx.lifecycle.LifecycleOwner;
 
+import com.example.fitnessapp.R;
 import com.example.fitnessapp.storage.WorkoutRepository;
 
 import java.util.ArrayDeque;
@@ -104,6 +105,6 @@ public final class WorkoutQuery {
     }
 
     public void showError() {
-        Toast.makeText(app, "Datenbankfehler. Bitte erneut versuchen.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(app, R.string.database_error, Toast.LENGTH_SHORT).show();
     }
 }

@@ -10,7 +10,7 @@
         android:id="@+id/tv_dialog_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Trainingseinheiten"
+        android:text="@string/sessions_heading"
         android:textColor="@color/text_primary"
         android:textSize="20sp"
         android:textStyle="bold"
@@ -28,6 +28,6 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="end"
-        android:text="Schließen"
+        android:text="@string/action_close"
         android:textColor="@color/text_secondary" />
 </LinearLayout>

@@ -44,7 +44,9 @@ public class MultiSessionDialog extends Dialog {
             public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
                 SessionSummary s = sessions.get(position);
                 long startMs = TimeUtils.parseTimeMs(s.getStartTime());
-                holder.tv.setText("Training um " + TimeUtils.formatTime(startMs) + " Uhr (" + s.getExerciseCount() + " Übungen)");
+                int count = s.getExerciseCount();
+                holder.tv.setText(context.getString(R.string.session_time_summary, TimeUtils.formatTime(startMs),
+                        context.getResources().getQuantityString(R.plurals.exercise_count, count, count)));
                 holder.tv.setTextColor(context.getResources().getColor(R.color.text_primary, null));
                 holder.itemView.setOnClickListener(v -> {
                     listener.onSessionSelected(s.getSessionId());

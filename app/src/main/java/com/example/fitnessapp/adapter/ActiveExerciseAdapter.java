@@ -73,9 +73,9 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
         label.setOnClickListener(v -> Toast.makeText(v.getContext(), R.string.active_hint, Toast.LENGTH_SHORT).show());
         holder.btnDelete.setOnClickListener(v -> {
             new AlertDialog.Builder(v.getContext(), android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Übung löschen")
-                .setMessage("Diese Übung inkl. aller bereits eingetragenen Sätze löschen?")
-                .setPositiveButton("Löschen", (d, w) -> {
+                .setTitle(R.string.exercise_delete)
+                .setMessage(R.string.exercise_delete_message)
+                .setPositiveButton(R.string.action_delete, (d, w) -> {
                     query.run(repo -> repo.sessions.deleteSessionExercise(exercise.getId()), deleted -> {
                         if (!deleted) { query.showError(); return; }
                         int pos = exercises.indexOf(exercise);
@@ -87,7 +87,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
                         onProgress.run();
                     });
                 })
-                .setNegativeButton("Abbrechen", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
         });
         
@@ -290,7 +290,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
             if (set.getId() == 0) return true;
             new AlertDialog.Builder(v.getContext(), android.R.style.Theme_Material_Dialog_Alert)
                     .setTitle(R.string.active_delete)
-                    .setPositiveButton("Löschen", (dialog, which) -> {
+                    .setPositiveButton(R.string.action_delete, (dialog, which) -> {
                         query.run(repo -> repo.sets.deleteWorkoutSet(set.getId()), deleted -> {
                             if (!deleted) { query.showError(); return; }
                             List<WorkoutSet> remaining = rows.sets.get(set.getSessionExerciseId());

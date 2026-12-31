@@ -27,6 +27,7 @@
     <EditText
         android:id="@+id/edit_weight"
         style="@style/SetInput"
+        android:importantForAutofill="no"
         android:inputType="numberDecimal"
         android:digits="0123456789.,"
         android:imeOptions="actionNext"
@@ -36,6 +37,7 @@
     <EditText
         android:id="@+id/edit_reps"
         style="@style/SetInput"
+        android:importantForAutofill="no"
         android:inputType="number"
         android:imeOptions="actionDone"
         android:hint="@string/active_reps"
