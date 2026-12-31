@@ -33,7 +33,7 @@
         android:layout_height="wrap_content"
         android:layout_marginVertical="10dp"
         android:importantForAccessibility="no"
-        app:indicatorColor="#EF7069"
+        app:indicatorColor="@color/chart_accent"
         app:trackColor="@color/black_surface_light"
         app:trackStopIndicatorSize="0dp"
         app:trackThickness="6dp"

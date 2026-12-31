@@ -21,6 +21,7 @@ public class ExampleInstrumentedTest {
     public void useAppContext() {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        assertEquals("com.example.fitnessapp", appContext.getPackageName());
+        assertEquals("de.abtismus.fitness.dev", appContext.getPackageName());
+        assertEquals("Fitnessapp Dev", appContext.getString(R.string.app_name));
     }
 }

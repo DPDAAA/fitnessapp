@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black_background">#121212</color>
-    <color name="black_surface">#1E1E1E</color>
-    <color name="black_surface_light">#2C2C2C</color>
+    <color name="black_background">#101012</color>
+    <color name="black_surface">#1C1C1F</color>
+    <color name="black_surface_light">#2B2B2F</color>
 
-    <color name="dark_red">#8B0000</color>
-    <color name="dark_red_light">#B71C1C</color>
+    <color name="dark_red">#AC222C</color>
+    <color name="dark_red_light">#CA303B</color>
 
     <color name="text_primary">#FFFFFF</color>
     <color name="text_secondary">#AAAAAA</color>
     <color name="text_muted">#777777</color>
+    <color name="brand_accent">#FF918F</color>
+    <color name="chart_accent">#EF7069</color>
+    <color name="set_done_surface">#20372E</color>
 </resources>

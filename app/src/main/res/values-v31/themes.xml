@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Fitnessapp.Launch" parent="Theme.Fitnessapp">
+        <item name="android:windowSplashScreenBackground">@color/black_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_mark</item>
+    </style>
+</resources>

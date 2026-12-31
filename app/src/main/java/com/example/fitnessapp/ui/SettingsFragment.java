@@ -7,6 +7,8 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
+import android.widget.TextView;
+import com.example.fitnessapp.BuildConfig;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -44,6 +46,9 @@ public class SettingsFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_settings, container, false);
+        TextView version = view.findViewById(R.id.app_version);
+        version.setText(getString(R.string.app_version, getString(R.string.brand_badge),
+                BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
         settingsManager = new SettingsManager(requireContext());
         repo = new WorkoutRepository(requireContext());
         

@@ -1,0 +1,8 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Keep both elements within the circular safe area of the Android 12 splash. -->
+    <item android:drawable="@android:color/transparent" android:width="288dp" android:height="288dp" android:gravity="center" />
+    <item android:drawable="@drawable/abtismus_pawn" android:width="124dp" android:height="124dp"
+        android:gravity="center" android:bottom="48dp" />
+    <item android:drawable="@drawable/abtismus_wordmark" android:width="144dp" android:height="20dp"
+        android:gravity="center" android:top="108dp" />
+</layer-list>

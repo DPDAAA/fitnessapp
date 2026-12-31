@@ -1,5 +1,5 @@
 <resources>
-    <color name="active_accent">#EF928C</color>
+    <color name="active_accent">@color/brand_accent</color>
     <color name="active_done">#20734F</color>
     <string name="active_free">Freies Training</string>
     <string name="active_finish">Beenden</string>

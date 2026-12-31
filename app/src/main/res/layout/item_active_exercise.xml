@@ -93,7 +93,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/active_new_set"
-            android:textColor="#EF928C" />
+            android:textColor="@color/brand_accent" />
 
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

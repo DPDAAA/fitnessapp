@@ -1,6 +1,7 @@
 <resources>
-    <string name="app_name">fitnessapp</string>
-    <string name="brand_badge">Fitness Pro</string>
+    <string name="app_name">Fitnessapp</string>
+    <string name="brand_badge" translatable="false">Abtismus</string>
+    <string name="app_version">%1$s · %2$s (%3$d)</string>
     <string name="main_greeting_title">Hello,</string>
     <string name="main_greeting_subtitle">Ready for your workout?</string>
     <string name="main_status_label">Current Status</string>
