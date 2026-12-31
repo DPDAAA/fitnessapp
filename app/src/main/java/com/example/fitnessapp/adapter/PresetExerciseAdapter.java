@@ -59,6 +59,7 @@ public class PresetExerciseAdapter extends RecyclerView.Adapter<PresetExerciseAd
 
     public void removeExercise(int position) {
         exercises.remove(position);
+        for (int i = 0; i < exercises.size(); i++) exercises.get(i).setOrderIndex(i);
         notifyItemRemoved(position);
     }
     

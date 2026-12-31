@@ -86,11 +86,11 @@ public class ActiveWorkoutActivity extends AppCompatActivity {
                             if (e.getId() == exerciseId) { ex = e; break; }
                         }
                         if (ex != null) {
-                            int order = adapter != null ? adapter.getItemCount() : 0;
-                            SessionExercise se = new SessionExercise(0, session.getId(), exerciseId, ex.getName(), ex.getMuscleGroup(), order);
-                            if (repo.insertSessionExercise(se) > 0) {
+                            if (repo.appendSessionExercise(session.getId(), exerciseId, ex.getName(), ex.getMuscleGroup()) > 0) {
                                 loadExercises();
-                                recycler.scrollToPosition(order);
+                                recycler.scrollToPosition(adapter.getItemCount() - 1);
+                            } else {
+                                Toast.makeText(this, "Übung konnte nicht hinzugefügt werden.", Toast.LENGTH_SHORT).show();
                             }
                         }
                     }

@@ -40,10 +40,11 @@ public class PresetDetailActivity extends AppCompatActivity {
                 if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                     long exerciseId = result.getData().getLongExtra("EXERCISE_ID", -1);
                     if (exerciseId != -1) {
-                        int order = adapter.getItemCount();
-                        PresetExercise pe = new PresetExercise(0, presetId, exerciseId, order, "", ""); 
-                        repo.insertPresetExercise(pe);
-                        loadExercises(); 
+                        if (repo.appendPresetExercise(presetId, exerciseId) > 0) {
+                            loadExercises();
+                        } else {
+                            Toast.makeText(this, "Übung konnte nicht hinzugefügt werden.", Toast.LENGTH_SHORT).show();
+                        }
                     }
                 }
             }
@@ -131,8 +132,11 @@ public class PresetDetailActivity extends AppCompatActivity {
 
             @Override
             public void onDeleteClick(PresetExercise pe, int position) {
-                repo.deletePresetExercise(pe.getId());
-                adapter.removeExercise(position);
+                if (repo.deletePresetExercise(pe.getId())) {
+                    adapter.removeExercise(position);
+                } else {
+                    Toast.makeText(PresetDetailActivity.this, "Übung konnte nicht gelöscht werden.", Toast.LENGTH_SHORT).show();
+                }
             }
         });
         recycler.setAdapter(adapter);

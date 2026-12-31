@@ -72,6 +72,7 @@ public class ActiveExerciseAdapter extends RecyclerView.Adapter<ActiveExerciseAd
                             return;
                         }
                         exercises.remove(pos);
+                        for (int i = 0; i < exercises.size(); i++) exercises.get(i).setOrderIndex(i);
                         notifyItemRemoved(pos);
                         onProgress.run();
                     }
