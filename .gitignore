@@ -8,8 +8,15 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 /.idea/shelf
+/.idea/deploymentTargetSelector.xml
 .DS_Store
-/build
+build/
+/artifacts/
+*.apk
+*.aab
+*.jks
+*.keystore
 /captures
 .externalNativeBuild
 .cxx
+AGENTS.md
