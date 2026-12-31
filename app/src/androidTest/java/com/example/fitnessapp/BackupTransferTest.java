@@ -41,7 +41,7 @@ public class BackupTransferTest {
                 repo.completeSession(session, "2000");
             }
             ByteArrayOutputStream archive = new ByteArrayOutputStream();
-            BackupManager.BackupResult exported = new BackupManager(oldApp).createBackup(archive, 1, 0, 1);
+            BackupManager.BackupResult exported = new BackupManager(oldApp).createBackup(archive);
             assertTrue(exported.message, exported.success);
             try (WorkoutRepository repo = new WorkoutRepository(newApp)) {
                 assertEquals(0, repo.getWorkoutCount());
@@ -49,8 +49,7 @@ public class BackupTransferTest {
             BackupManager importer = new BackupManager(newApp);
             BackupManager.RestoreMetadata meta = importer.inspectBackup(new ByteArrayInputStream(archive.toByteArray()));
             assertTrue(meta.message, meta.valid);
-            // Keep the instrumentation host's actual preferences untouched.
-            BackupManager.BackupResult restored = importer.executeRestore(null);
+            BackupManager.BackupResult restored = importer.executeRestore(meta);
             assertTrue(restored.message, restored.success);
             try (WorkoutRepository repo = new WorkoutRepository(newApp)) {
                 assertEquals(1, repo.getWorkoutCount());

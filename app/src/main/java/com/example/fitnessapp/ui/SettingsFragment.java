@@ -1,7 +1,13 @@
 package com.example.fitnessapp.ui;
 
 import android.app.AlertDialog;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.net.Uri;
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -27,6 +33,9 @@ public class SettingsFragment extends Fragment {
     
     private SettingsManager settingsManager;
     private WorkoutRepository repo;
+    private ExecutorService worker;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private AlertDialog confirmation;
     
     private final ActivityResultLauncher<String> createBackupLauncher = registerForActivityResult(
             new ActivityResultContracts.CreateDocument("application/zip"),
@@ -51,6 +60,7 @@ public class SettingsFragment extends Fragment {
                 BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
         settingsManager = new SettingsManager(requireContext());
         repo = new WorkoutRepository(requireContext());
+        worker = Executors.newSingleThreadExecutor();
         
         SwitchMaterial switchScreenOn = view.findViewById(R.id.switch_screen_on);
         
@@ -79,88 +89,91 @@ public class SettingsFragment extends Fragment {
         return view;
     }
     
+    private void setBusy(View view, boolean busy) {
+        view.findViewById(R.id.btn_backup_create).setEnabled(!busy);
+        view.findViewById(R.id.btn_backup_restore).setEnabled(!busy);
+    }
+
     private void performBackup(Uri uri) {
-        try {
-            int wCount = repo.getWorkoutCount();
-            int eCount = repo.getExerciseCount();
-            int pCount = repo.getPresetCount();
-            
-            // It's important to close repo temporarily to flush WAL or ensure DB is fully flushed
-            // However, SQLiteOpenHelper manages this decently if no active transaction.
-            
-            OutputStream os = requireContext().getContentResolver().openOutputStream(uri);
-            if (os != null) {
-                BackupManager bm = new BackupManager(requireContext());
-                BackupManager.BackupResult res = bm.createBackup(os, wCount, eCount, pCount);
-                if (res.success) {
-                    Toast.makeText(getContext(), "Backup erfolgreich erstellt!", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(getContext(), res.message, Toast.LENGTH_LONG).show();
-                }
+        View view = requireView();
+        Context app = requireContext().getApplicationContext();
+        setBusy(view, true);
+        worker.execute(() -> {
+            try {
+                OutputStream out = app.getContentResolver().openOutputStream(uri, "wt");
+                if (out == null) throw new IOException();
+                report(view, new BackupManager(app).createBackup(out).message);
+            } catch (IOException | RuntimeException e) {
+                report(view, "Backup konnte nicht geschrieben werden.");
             }
-        } catch (Exception e) {
-            Toast.makeText(getContext(), "Fehler: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
+        });
+    }
+
+    private void report(View view, String message) {
+        main.post(() -> {
+            if (getView() != view) return;
+            setBusy(view, false);
+            Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+        });
     }
 
     private void inspectAndRestoreBackup(Uri uri) {
-        try {
-            InputStream is = requireContext().getContentResolver().openInputStream(uri);
-            if (is == null) return;
-            
-            BackupManager bm = new BackupManager(requireContext());
-            BackupManager.RestoreMetadata meta = bm.inspectBackup(is);
-            
-            if (!meta.valid) {
-                new AlertDialog.Builder(requireContext(), android.R.style.Theme_Material_Dialog_Alert)
-                    .setTitle("Fehlerhaftes Backup")
-                    .setMessage(meta.message)
-                    .setPositiveButton("OK", null)
-                    .show();
-                return;
+        View view = requireView();
+        Context app = requireContext().getApplicationContext();
+        setBusy(view, true);
+        worker.execute(() -> {
+            try {
+                InputStream in = app.getContentResolver().openInputStream(uri);
+                if (in == null) throw new IOException();
+                BackupManager manager = new BackupManager(app);
+                BackupManager.RestoreMetadata meta = manager.inspectBackup(in);
+                if (!meta.valid) {
+                    report(view, meta.message);
+                    return;
+                }
+                main.post(() -> {
+                    if (getView() != view) meta.close();
+                    else confirmRestore(view, manager, meta);
+                });
+            } catch (IOException | RuntimeException e) {
+                report(view, "Backup konnte nicht gelesen werden.");
             }
-            
-            String msg = "Backup vom " + TimeUtils.formatDate(meta.createdAtMs) + " " + TimeUtils.formatTime(meta.createdAtMs) + " Uhr\n\n" +
-                         "• Workouts: " + meta.workouts + "\n" +
-                         "• Übungen: " + meta.exercises + "\n" +
-                         "• Presets: " + meta.presets + "\n\n" +
-                         "Achtung: Dein lokaler Datenbestand wird unwiderruflich überschrieben!";
-                         
-            new AlertDialog.Builder(requireContext(), android.R.style.Theme_Material_Dialog_Alert)
+        });
+    }
+
+    private void confirmRestore(View view, BackupManager manager, BackupManager.RestoreMetadata meta) {
+        String msg = "Backup vom " + TimeUtils.formatDate(meta.createdAtMs) + " "
+                + TimeUtils.formatTime(meta.createdAtMs) + " Uhr\n\n"
+                + "Trainings: " + meta.workouts + " · Übungen: " + meta.exercises
+                + " · Presets: " + meta.presets + "\n\nDas Backup ersetzt alle lokalen Trainingsdaten.";
+        confirmation = new AlertDialog.Builder(requireContext(), android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Backup wiederherstellen?")
                 .setMessage(msg)
-                .setPositiveButton("Wiederherstellen", (d, w) -> executeRestore(bm, meta))
                 .setNegativeButton("Abbrechen", null)
-                .show();
-                
-        } catch (Exception e) {
-            Toast.makeText(getContext(), "Fehler beim Lesen der Datei.", Toast.LENGTH_LONG).show();
-        }
+                .setPositiveButton("Wiederherstellen", (dialog, which) -> {
+                    // The worker now owns the snapshot, including cleanup after rotation.
+                    confirmation.setOnDismissListener(null);
+                    confirmation = null;
+                    worker.execute(() -> {
+                        BackupManager.BackupResult result = manager.executeRestore(meta);
+                        report(view, result.message);
+                        if (result.success) main.post(() -> {
+                            if (getView() == view) requireActivity().recreate();
+                        });
+                    });
+                }).create();
+        confirmation.setOnDismissListener(dialog -> {
+            meta.close();
+            if (getView() == view) setBusy(view, false);
+        });
+        confirmation.show();
     }
-    
-    private void executeRestore(BackupManager bm, BackupManager.RestoreMetadata meta) {
-        // CLOSE repository connections before overwriting!
-        if (repo != null) {
-            repo.close();
-        }
-        
-        BackupManager.BackupResult res = bm.executeRestore(meta.preferences);
-        
-        // REOPEN repository
-        repo = new WorkoutRepository(requireContext());
-        
-        if (res.success) {
-            Toast.makeText(getContext(), "Wiederherstellung erfolgreich! App wird neu gestartet...", Toast.LENGTH_LONG).show();
-            // Reload activity to apply prefs and new DB instantly
-            requireActivity().finish();
-            startActivity(requireActivity().getIntent());
-        } else {
-            new AlertDialog.Builder(requireContext(), android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Fehler")
-                .setMessage(res.message)
-                .setPositiveButton("OK", null)
-                .show();
-        }
+
+    @Override public void onDestroyView() {
+        if (confirmation != null) confirmation.dismiss();
+        confirmation = null;
+        worker.shutdown();
+        repo.close();
+        super.onDestroyView();
     }
-    
 }
