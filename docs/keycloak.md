@@ -14,13 +14,26 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 .\gradlew.bat :app:installDebug
 ```
 
-3. In der Dev-App unter **Einstellungen → Dein Konto → Anmelden** den Browser öffnen und das Testkonto anmelden. Nach erfolgreicher Prüfung durch `GET /api/v1/me` erscheint der Keycloak-Nutzername aus `preferred_username`. Fehlt er, zeigt die App nur „Angemeldet“. Die interne ID bleibt unsichtbar. Die lokale Trainingsdatenbank bleibt bei An- und Abmeldung unverändert. Es werden keine Trainings übertragen.
+3. In der Dev-App unter **Einstellungen → Dein Konto → Anmelden** den Browser öffnen und das Testkonto anmelden. Nach erfolgreicher Prüfung durch `GET /api/v1/me` erscheint der Keycloak-Nutzername aus `preferred_username`. Fehlt er, zeigt die App nur „Angemeldet“. Die interne ID bleibt unsichtbar. Es werden keine Trainings an den Server übertragen.
 4. Zum Beenden in der App abmelden und die beiden Weiterleitungen entfernen.
 
 ```powershell
 & $adb reverse --remove tcp:8180
 & $adb reverse --remove tcp:8080
 ```
+
+## Lokale Profile
+
+Die bisherige Datenbank bleibt das Gastprofil. Jedes Konto verwendet eine eigene SQLite-Datei anhand der vom Backend bestätigten ID. Wer schon vor dem Update angemeldet war, öffnet einmal die Einstellungen, damit die App die ID prüfen kann.
+
+Beim ersten lokalen Einstieg in ein Konto mit vorhandenen Gastdaten stehen zwei Optionen zur Wahl.
+
+- **Gastdaten übernehmen** verschiebt alle Trainings einschließlich eines laufenden Trainings, Übungen, Presets und Notizen gemeinsam in das Konto. Das Gastprofil ist danach leer.
+- **Getrennt lassen** behält alles im Gastprofil. Das Konto erhält eine leere Datenbank.
+
+Bis zur Entscheidung bleiben die Gastdaten im Gastprofil. Ohne Gastdaten startet das Konto direkt. Die Entscheidung gilt je Konto und Installation. Weitere Anmeldungen führen keine Daten zusammen. Abmelden wechselt zurück zum gemeinsamen Gastprofil. Bei fehlender Verbindung bleibt das zuletzt ausgewählte Profil lokal nutzbar. Wer ein Gerät teilt, sollte sich vor der Übergabe abmelden.
+
+Manuelle ZIP-Backups enthalten die Trainingsdaten des ausgewählten Profils. Ein bewusst importiertes Backup ersetzt die Daten des aktuellen Profils. Die Bildschirm-Einstellung gilt weiterhin für das Gerät.
 
 ## Ablauf und Grenzen
 

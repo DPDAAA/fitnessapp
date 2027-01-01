@@ -10,6 +10,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.fitnessapp.model.WorkoutSet;
 import com.example.fitnessapp.storage.WorkoutDbHelper;
 import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.storage.WorkoutProfiles;
+import java.util.UUID;
 import com.example.fitnessapp.ui.SetWriter;
 import com.example.fitnessapp.ui.WorkoutQuery;
 import java.util.List;
@@ -89,6 +91,33 @@ public class WorkoutQueryTest {
         });
         assertTrue(rendered.await(10, TimeUnit.SECONDS));
         assertFalse(stale.get());
+    }
+
+    @Test public void switchingProfilesDrainsPendingWritesAndDropsStaleCallbacks() throws Exception {
+        UUID user = UUID.randomUUID();
+        AtomicBoolean stale = new AtomicBoolean();
+        CountDownLatch switched = new CountDownLatch(1);
+        main(() -> {
+            screen.lifecycle.setCurrentState(Lifecycle.State.CREATED);
+            query.run(repo -> repo.sessions.startSession(null, "1000"), ignored -> stale.set(true));
+            WorkoutQuery.changeProfile(() -> {
+                WorkoutProfiles.enter(context, user, WorkoutProfiles.Choice.MOVE);
+                switched.countDown();
+            });
+        });
+        assertTrue(switched.await(10, TimeUnit.SECONDS));
+        String database = WorkoutProfiles.current(context);
+        try {
+            main(() -> screen.lifecycle.setCurrentState(Lifecycle.State.RESUMED));
+            main(() -> {});
+            assertFalse(stale.get());
+            try (WorkoutRepository repo = new WorkoutRepository(context)) {
+                assertNotNull(repo.sessions.getActiveSession());
+            }
+        } finally {
+            WorkoutProfiles.guest(context);
+            context.deleteDatabase(database);
+        }
     }
 
     @Test public void rapidEditsSurviveNavigationAndPrecedeCompletion() throws Exception {

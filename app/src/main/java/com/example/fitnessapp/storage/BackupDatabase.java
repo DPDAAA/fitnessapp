@@ -24,6 +24,11 @@ public final class BackupDatabase {
     private BackupDatabase() {}
 
     public static void exportSnapshot(Context context, File snapshot) throws IOException {
+        exportSnapshot(context, snapshot, WorkoutProfiles.current(context));
+    }
+
+    public static synchronized void exportSnapshot(Context context, File snapshot, String profile) throws IOException {
+        if (!profile.equals(WorkoutProfiles.current(context))) throw new IOException("Profil gewechselt.");
         try (WorkoutDbHelper helper = new WorkoutDbHelper(context);
              SQLiteDatabase copy = SQLiteDatabase.openOrCreateDatabase(snapshot, null)) {
             helper.onConfigure(copy);
@@ -88,8 +93,24 @@ public final class BackupDatabase {
     }
 
     public static void restore(Context context, SQLiteDatabase snapshot) throws IOException {
+        restore(context, snapshot, WorkoutProfiles.current(context));
+    }
+
+    public static synchronized void restore(Context context, SQLiteDatabase snapshot, String profile) throws IOException {
+        if (!profile.equals(WorkoutProfiles.current(context))) throw new IOException("Profil gewechselt.");
         try (WorkoutDbHelper helper = new WorkoutDbHelper(context)) {
             replace(snapshot, helper.getWritableDatabase());
+        }
+    }
+
+    // Both files are local, migrated and use the same schema. The caller owns the transaction.
+    static void moveGuestRows(SQLiteDatabase account) {
+        for (int i = 0; i < TABLES.length; i++) {
+            account.execSQL("INSERT INTO main." + TABLES[i] + " (" + COLUMNS[i] + ") SELECT "
+                    + COLUMNS[i] + " FROM guest." + TABLES[i]);
+        }
+        for (int i = TABLES.length - 1; i >= 0; i--) {
+            account.execSQL("DELETE FROM guest." + TABLES[i]);
         }
     }
 

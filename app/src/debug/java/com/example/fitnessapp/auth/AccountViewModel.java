@@ -10,6 +10,8 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
 
 import com.example.fitnessapp.R;
+import com.example.fitnessapp.storage.WorkoutProfiles;
+import com.example.fitnessapp.ui.WorkoutQuery;
 
 import net.openid.appauth.AuthorizationException;
 import net.openid.appauth.AuthorizationResponse;
@@ -19,6 +21,7 @@ import org.json.JSONException;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -30,6 +33,7 @@ public final class AccountViewModel extends AndroidViewModel {
     private final SessionStore store;
     private boolean closed;
     private long expiresAt;
+    private UUID verifiedId;
     String username;
 
     public AccountViewModel(@NonNull Application app) {
@@ -46,7 +50,7 @@ public final class AccountViewModel extends AndroidViewModel {
                 String token = store.read();
                 main.post(() -> {
                     if (closed) return;
-                    if (token == null) status.setValue(R.string.account_local);
+                    if (token == null) clearSession(R.string.account_local);
                     else exchange(client.refresh(token), token);
                 });
             } catch (IOException | GeneralSecurityException | RuntimeException e) {
@@ -56,8 +60,19 @@ public final class AccountViewModel extends AndroidViewModel {
     }
 
     private void clearSession(int message) {
-        store.clear();
-        status.postValue(message);
+        WorkoutQuery.changeProfile(() -> {
+            try {
+                WorkoutProfiles.guest(getApplication());
+                store.clear();
+                main.post(() -> {
+                    username = null;
+                    verifiedId = null;
+                    status.setValue(message);
+                });
+            } catch (RuntimeException e) {
+                status.postValue(R.string.account_profile_error);
+            }
+        });
     }
 
     Intent login() {
@@ -101,7 +116,8 @@ public final class AccountViewModel extends AndroidViewModel {
                     return;
                 }
                 try {
-                    if (!client.verifyAccount(response.accessToken)) {
+                    UUID id = client.verifyAccount(response.accessToken);
+                    if (id == null) {
                         clearSession(R.string.account_expired);
                         return;
                     }
@@ -109,13 +125,28 @@ public final class AccountViewModel extends AndroidViewModel {
                     main.post(() -> {
                         if (closed) return;
                         username = name;
+                        verifiedId = id;
                         expiresAt = response.accessTokenExpirationTime == null ? 0 : response.accessTokenExpirationTime;
-                        status.setValue(R.string.account_connected);
+                        choose(WorkoutProfiles.Choice.CHECK);
                     });
                 } catch (IOException | JSONException | IllegalArgumentException e) {
                     status.postValue(R.string.account_offline);
                 }
             });
+        });
+    }
+
+    void choose(WorkoutProfiles.Choice choice) {
+        UUID id = verifiedId;
+        if (id == null) return;
+        status.setValue(R.string.account_busy);
+        WorkoutQuery.changeProfile(() -> {
+            try {
+                boolean entered = WorkoutProfiles.enter(getApplication(), id, choice);
+                status.postValue(entered ? R.string.account_connected : R.string.account_choice);
+            } catch (RuntimeException e) {
+                status.postValue(R.string.account_profile_error);
+            }
         });
     }
 
@@ -125,7 +156,6 @@ public final class AccountViewModel extends AndroidViewModel {
 
     void logout() {
         status.setValue(R.string.account_busy);
-        username = null;
         worker.execute(() -> {
             String token = null;
             try {

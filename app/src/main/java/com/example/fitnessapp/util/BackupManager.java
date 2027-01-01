@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
 import com.example.fitnessapp.storage.BackupDatabase;
 import com.example.fitnessapp.storage.WorkoutDbHelper;
+import com.example.fitnessapp.storage.WorkoutProfiles;
 import org.json.JSONObject;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -30,9 +31,11 @@ public class BackupManager {
     private static final long MAX_DATABASE_BYTES = 512L * 1024 * 1024;
     private static final int MAX_METADATA_BYTES = 64 * 1024;
     private final Context context;
+    private final String profile;
 
     public BackupManager(Context context) {
         this.context = context;
+        this.profile = WorkoutProfiles.current(context);
     }
 
     public static class BackupResult {
@@ -48,7 +51,7 @@ public class BackupManager {
         File snapshot = null;
         try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(destination))) {
             snapshot = File.createTempFile("workout-export-", ".db", context.getCacheDir());
-            BackupDatabase.exportSnapshot(context, snapshot);
+            BackupDatabase.exportSnapshot(context, snapshot, profile);
             JSONObject stats = new JSONObject();
             try (SQLiteDatabase db = BackupDatabase.openSnapshot(snapshot)) {
                 stats.put("workouts", DatabaseUtils.queryNumEntries(db, "workout_session"));
@@ -155,7 +158,7 @@ public class BackupManager {
         synchronized (preview) {
             if (!preview.valid) return new BackupResult(false, "Bitte das Backup erneut auswählen.");
             try (SQLiteDatabase db = verifiedSnapshot(preview)) {
-                BackupDatabase.restore(context, db);
+                BackupDatabase.restore(context, db, profile);
             } catch (Exception e) {
                 Log.e(TAG, "Restore failed", e);
                 return new BackupResult(false, "Wiederherstellung abgebrochen. Bitte Backup und laufendes Training prüfen.");

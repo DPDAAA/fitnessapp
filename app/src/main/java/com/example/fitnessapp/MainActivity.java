@@ -1,6 +1,8 @@
 package com.example.fitnessapp;
 
 import android.os.Bundle;
+import android.content.SharedPreferences;
+import com.example.fitnessapp.storage.WorkoutProfiles;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -18,6 +20,19 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class MainActivity extends AppCompatActivity {
     private WorkoutQuery query;
+    private String profile;
+    private final SharedPreferences.OnSharedPreferenceChangeListener profileListener = (prefs, key) -> {
+        if (!isFinishing() && !isDestroyed() && !profile.equals(WorkoutProfiles.current(this))) {
+            WorkoutNotification.update(this, null);
+            recreate();
+        }
+    };
+
+    @Override protected void onDestroy() {
+        WorkoutProfiles.selection(this).unregisterOnSharedPreferenceChangeListener(profileListener);
+        super.onDestroy();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -27,6 +42,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         setTheme(R.style.Theme_Fitnessapp);
+        profile = WorkoutProfiles.current(this);
+        WorkoutProfiles.selection(this).registerOnSharedPreferenceChangeListener(profileListener);
         super.onCreate(savedInstanceState);
         query = new WorkoutQuery(this, this);
         EdgeToEdge.enable(this);

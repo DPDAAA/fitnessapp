@@ -61,7 +61,11 @@ public class WorkoutDbHelper extends SQLiteOpenHelper {
     public static final String COL_SET_COMPLETED = "is_completed"; // Default 0
 
     public WorkoutDbHelper(Context context) {
-        super(context, DATABASE_NAME, null, DATABASE_VERSION);
+        this(context, WorkoutProfiles.current(context));
+    }
+
+    WorkoutDbHelper(Context context, String database) {
+        super(context, database, null, DATABASE_VERSION);
     }
 
     @Override

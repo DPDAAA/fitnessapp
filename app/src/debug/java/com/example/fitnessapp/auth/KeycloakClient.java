@@ -87,20 +87,19 @@ final class KeycloakClient {
         }
     }
 
-    boolean verifyAccount(String accessToken) throws IOException, JSONException {
+    UUID verifyAccount(String accessToken) throws IOException, JSONException {
         HttpURLConnection connection = open(ME);
         try {
             connection.setRequestProperty("Authorization", "Bearer " + accessToken);
             int status = connection.getResponseCode();
-            if (status == 401 || status == 403) return false;
+            if (status == 401 || status == 403) return null;
             if (status != 200) throw new IOException("Profile unavailable");
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                     connection.getInputStream(), StandardCharsets.UTF_8))) {
                 StringBuilder body = new StringBuilder();
                 String line;
                 while ((line = reader.readLine()) != null) body.append(line);
-                UUID.fromString(new JSONObject(body.toString()).getString("id"));
-                return true;
+                return UUID.fromString(new JSONObject(body.toString()).getString("id"));
             }
         } finally {
             connection.disconnect();

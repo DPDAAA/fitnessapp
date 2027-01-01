@@ -13,6 +13,7 @@ import androidx.lifecycle.LifecycleOwner;
 
 import com.example.fitnessapp.R;
 import com.example.fitnessapp.storage.WorkoutRepository;
+import com.example.fitnessapp.storage.WorkoutProfiles;
 
 import java.util.ArrayDeque;
 import java.util.concurrent.ExecutorService;
@@ -26,6 +27,7 @@ public final class WorkoutQuery {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private final Context app;
+    private final String profile;
     private WorkoutRepository repository; // Accessed only by WORKER.
     private final ArrayDeque<Runnable> pending = new ArrayDeque<>();
     private boolean resumed;
@@ -34,6 +36,7 @@ public final class WorkoutQuery {
 
     public WorkoutQuery(Context context, LifecycleOwner owner) {
         app = context.getApplicationContext();
+        profile = WorkoutProfiles.current(app);
         owner.getLifecycle().addObserver((LifecycleEventObserver) (source, event) -> {
             if (event == Lifecycle.Event.ON_RESUME) {
                 resumed = true;
@@ -49,6 +52,11 @@ public final class WorkoutQuery {
                 });
             }
         });
+    }
+
+    // Let accepted writes finish before ownership changes, then invalidate old screens.
+    public static void changeProfile(Runnable change) {
+        WORKER.execute(change);
     }
 
     // Queue UI work only. Navigating away must never cancel an accepted write.
@@ -86,7 +94,8 @@ public final class WorkoutQuery {
     }
 
     private boolean obsolete(int request) {
-        return request != 0 && (closed || version != request);
+        return !profile.equals(WorkoutProfiles.current(app))
+                || (request != 0 && (closed || version != request));
     }
 
     private <T> void submit(Function<WorkoutRepository, T> task, Consumer<T> result, Runnable error, int request) {

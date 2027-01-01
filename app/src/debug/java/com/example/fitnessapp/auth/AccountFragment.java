@@ -15,6 +15,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.fitnessapp.R;
+import com.example.fitnessapp.storage.WorkoutProfiles;
 
 public final class AccountFragment extends Fragment {
     private AccountViewModel account;
@@ -31,18 +32,27 @@ public final class AccountFragment extends Fragment {
         TextView syncHint = view.findViewById(R.id.account_sync_hint);
         Button action = view.findViewById(R.id.account_action);
         Button forget = view.findViewById(R.id.account_forget);
-        forget.setOnClickListener(v -> account.logout());
         account.status.observe(getViewLifecycleOwner(), message -> {
             boolean connected = message == R.string.account_connected;
-            boolean retry = message == R.string.account_offline;
-            status.setText(connected && account.username != null
-                    ? getString(R.string.account_connected_as, account.username) : getString(message));
-            syncHint.setVisibility(connected ? View.VISIBLE : View.GONE);
-            forget.setVisibility(retry ? View.VISIBLE : View.GONE);
+            boolean choice = message == R.string.account_choice;
+            boolean retry = message == R.string.account_offline || message == R.string.account_profile_error;
+            status.setText((connected || choice) && account.username != null
+                    ? getString(choice ? R.string.account_choice_for : R.string.account_connected_as, account.username)
+                    : getString(message));
+            syncHint.setText(choice ? R.string.account_move_hint : R.string.account_sync_hint);
+            syncHint.setVisibility(connected || choice ? View.VISIBLE : View.GONE);
+            forget.setVisibility(retry || choice ? View.VISIBLE : View.GONE);
+            forget.setText(choice ? R.string.account_separate : R.string.account_logout);
+            forget.setOnClickListener(v -> {
+                if (choice) account.choose(WorkoutProfiles.Choice.KEEP_SEPARATE);
+                else account.logout();
+            });
             action.setEnabled(message != R.string.account_busy && message != R.string.account_browser);
-            action.setText(connected ? R.string.account_logout : retry ? R.string.account_retry : R.string.account_login);
+            action.setText(choice ? R.string.account_move : connected ? R.string.account_logout
+                    : retry ? R.string.account_retry : R.string.account_login);
             action.setOnClickListener(v -> {
-                if (connected) account.logout();
+                if (choice) account.choose(WorkoutProfiles.Choice.MOVE);
+                else if (connected) account.logout();
                 else if (retry) account.restore();
                 else {
                     try {
