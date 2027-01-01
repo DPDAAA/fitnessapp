@@ -32,6 +32,9 @@ public final class AccountFragment extends Fragment {
         TextView syncHint = view.findViewById(R.id.account_sync_hint);
         Button action = view.findViewById(R.id.account_action);
         Button forget = view.findViewById(R.id.account_forget);
+        WorkoutSync.blocked.observe(getViewLifecycleOwner(), profile -> {
+            if (account.status.getValue() == R.string.account_connected) syncHint.setText(syncMessage());
+        });
         account.status.observe(getViewLifecycleOwner(), message -> {
             boolean connected = message == R.string.account_connected;
             boolean choice = message == R.string.account_choice;
@@ -39,7 +42,7 @@ public final class AccountFragment extends Fragment {
             status.setText((connected || choice) && account.username != null
                     ? getString(choice ? R.string.account_choice_for : R.string.account_connected_as, account.username)
                     : getString(message));
-            syncHint.setText(choice ? R.string.account_move_hint : R.string.account_sync_hint);
+            syncHint.setText(choice ? R.string.account_move_hint : syncMessage());
             syncHint.setVisibility(connected || choice ? View.VISIBLE : View.GONE);
             forget.setVisibility(retry || choice ? View.VISIBLE : View.GONE);
             forget.setText(choice ? R.string.account_separate : R.string.account_logout);
@@ -63,6 +66,11 @@ public final class AccountFragment extends Fragment {
                 }
             });
         });
+    }
+
+    private int syncMessage() {
+        return WorkoutProfiles.current(requireContext()).equals(WorkoutSync.blocked.getValue())
+                ? R.string.account_sync_blocked : R.string.account_sync_hint;
     }
 
     @Override public void onResume() {

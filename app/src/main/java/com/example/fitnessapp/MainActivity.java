@@ -36,6 +36,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        com.example.fitnessapp.auth.WorkoutSync.schedule(this);
         query.load(repo -> repo.sessions.getActiveSession(), session -> WorkoutNotification.update(this, session));
     }
 

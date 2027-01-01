@@ -216,6 +216,20 @@ public class WorkoutMigrationTest {
         }
     }
 
+    @Test public void v6PreservesConfirmedWorkoutsAndAddsNullablePresetSnapshot() {
+        try (SQLiteDatabase db = raw(); WorkoutDbHelper helper = new WorkoutDbHelper(context)) {
+            createModernFixture(db, 5);
+            helper.onUpgrade(db, 5, 6);
+            db.execSQL("UPDATE workout_session SET server_version=3,synced_revision=local_revision");
+            db.setVersion(6);
+        }
+        try (WorkoutDbHelper helper = new WorkoutDbHelper(context)) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            assertEquals(1, number(db, "SELECT COUNT(*) FROM workout_session WHERE id=6 AND server_version=3 "
+                    + "AND local_revision=synced_revision AND preset_snapshot IS NULL"));
+        }
+    }
+
     @Test public void oldBackupTimesAreConvertedDuringRestore() throws Exception {
         for (int version = 3; version <= 5; version++) {
             try (SQLiteDatabase snapshot = SQLiteDatabase.create(null)) {

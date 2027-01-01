@@ -24,6 +24,7 @@ import java.util.function.Function;
 /** One scope per screen. All screens share the queue so navigation cannot overtake a save. */
 @MainThread
 public final class WorkoutQuery {
+    public static final androidx.lifecycle.MutableLiveData<String> downloaded = new androidx.lifecycle.MutableLiveData<>();
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private final Context app;
@@ -109,6 +110,15 @@ public final class WorkoutQuery {
             } catch (RuntimeException e) {
                 Log.e("WorkoutQuery", "Database operation failed", e);
                 deliver(request, error);
+                return;
+            }
+            // A scheduling failure must never turn a committed local save into a failed UI action.
+            try {
+                if (request == 0 && repository.sync.hasReadyChanges()) {
+                    com.example.fitnessapp.auth.WorkoutSync.schedule(app);
+                }
+            } catch (RuntimeException e) {
+                Log.w("WorkoutQuery", "Could not schedule workout sync", e);
             }
         });
     }

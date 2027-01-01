@@ -12,7 +12,7 @@ import com.example.fitnessapp.util.TimeUtils;
 public class WorkoutDbHelper extends SQLiteOpenHelper {
 
     public static final String DATABASE_NAME = "fitness_tracker.db";
-    public static final int DATABASE_VERSION = 6;
+    public static final int DATABASE_VERSION = 7;
 
     // === Table: exercise ===
     public static final String TABLE_EXERCISE = "exercise";
@@ -78,6 +78,11 @@ public class WorkoutDbHelper extends SQLiteOpenHelper {
 
         createWorkoutTables(db, true);
         WorkoutSyncSchema.install(db);
+        addPresetSnapshot(db);
+    }
+
+    private static void addPresetSnapshot(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE workout_session ADD COLUMN preset_snapshot TEXT");
     }
 
     private static void createWorkoutTables(SQLiteDatabase db, boolean withNotes) {
@@ -135,6 +140,7 @@ public class WorkoutDbHelper extends SQLiteOpenHelper {
         }
         if (oldVersion < 5 && newVersion >= 5) normalizeSessionTimes(db);
         if (oldVersion < 6 && newVersion >= 6) WorkoutSyncSchema.install(db);
+        if (oldVersion < 7 && newVersion >= 7) addPresetSnapshot(db);
         try (Cursor issues = db.rawQuery("PRAGMA foreign_key_check", null)) {
             if (issues.moveToFirst()) {
                 throw new SQLiteException("Broken foreign key in " + issues.getString(0));

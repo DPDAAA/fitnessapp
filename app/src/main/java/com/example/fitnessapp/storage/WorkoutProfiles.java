@@ -20,6 +20,10 @@ public final class WorkoutProfiles {
         return context.getSharedPreferences("local_profile", Context.MODE_PRIVATE);
     }
 
+    public static String databaseFor(UUID id) {
+        return "fitness_" + id + ".db";
+    }
+
     public static String current(Context context) {
         return selection(context).getString(ACTIVE, GUEST);
     }
@@ -44,7 +48,7 @@ public final class WorkoutProfiles {
 
     /** Returns false only when a first login needs an explicit decision. Run on the workout queue. */
     public static boolean enter(Context context, UUID id, Choice choice) {
-        String account = "fitness_" + id + ".db";
+        String account = databaseFor(id);
         synchronized (BackupDatabase.class) {
             if (account.equals(current(context))) return true;
             try (WorkoutDbHelper target = new WorkoutDbHelper(context, account)) {

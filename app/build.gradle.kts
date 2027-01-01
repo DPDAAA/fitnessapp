@@ -58,6 +58,7 @@ android {
 
 dependencies {
     debugImplementation(libs.appauth)
+    debugImplementation(libs.work)
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.activity.ktx)

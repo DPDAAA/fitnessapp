@@ -18,7 +18,7 @@ public final class BackupDatabase {
     };
     private static final String[] COLUMNS = {
             "id,name,muscle_group", "id,name,created_at", "id,preset_id,exercise_id,order_index",
-            "id,preset_id,start_time,end_time,status,sync_id", "id,session_id,exercise_id,name,muscle_group,order_index",
+            "id,preset_id,start_time,end_time,status,sync_id,preset_snapshot", "id,session_id,exercise_id,name,muscle_group,order_index",
             "id,session_exercise_id,set_number,reps,weight,is_completed,note"
     };
 
@@ -100,6 +100,7 @@ public final class BackupDatabase {
 
     private static String select(int index, int version) {
         String columns = COLUMNS[index];
+        if (version < 7) columns = columns.replace(",preset_snapshot", "");
         if (version < 6 && TABLES[index].equals("workout_session")) {
             columns = columns.replace(",sync_id", "");
         }

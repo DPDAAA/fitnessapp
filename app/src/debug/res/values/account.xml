@@ -12,7 +12,7 @@
     <string name="account_profile_error">Profilwechsel fehlgeschlagen. Bitte versuche es erneut.</string>
     <string name="account_connected">Angemeldet</string>
     <string name="account_connected_as">Angemeldet als %1$s</string>
-    <string name="account_sync_hint">Deine Trainings werden noch nicht synchronisiert.</string>
+    <string name="account_sync_hint">Abgeschlossene Trainings werden bei bestehender Verbindung automatisch synchronisiert.</string>
     <string name="account_busy">Konto wird geprüft …</string>
     <string name="account_browser">Bitte melde dich im Browser an.</string>
     <string name="account_unavailable">Anmeldung nicht möglich. Prüfe die Verbindung zum Server.</string>
@@ -20,4 +20,5 @@
     <string name="account_expired">Die Sitzung ist abgelaufen. Bitte melde dich erneut an.</string>
     <string name="account_no_browser">Für die Anmeldung brauchst du einen Browser.</string>
     <string name="account_storage">Die Sitzung konnte nicht sicher gespeichert werden. Bitte melde dich erneut an.</string>
+    <string name="account_sync_blocked">Einige Trainings konnten nicht synchronisiert werden. Deine lokalen Daten bleiben erhalten.</string>
 </resources>

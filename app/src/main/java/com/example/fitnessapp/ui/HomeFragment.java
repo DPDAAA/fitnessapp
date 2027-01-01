@@ -54,9 +54,19 @@ public class HomeFragment extends Fragment {
         return view;
     }
 
+    @Override public void onViewCreated(android.view.View view, android.os.Bundle state) {
+        WorkoutQuery.downloaded.observe(getViewLifecycleOwner(), profile -> {
+            if (isResumed() && profile.equals(com.example.fitnessapp.storage.WorkoutProfiles.current(requireContext()))) refresh();
+        });
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        refresh();
+    }
+
+    private void refresh() {
         View view = requireView();
         query.load(repo -> {
             Dashboard data = new Dashboard();

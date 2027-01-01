@@ -16,6 +16,7 @@ import com.example.fitnessapp.ui.WorkoutQuery;
 import net.openid.appauth.AuthorizationException;
 import net.openid.appauth.AuthorizationResponse;
 import net.openid.appauth.TokenRequest;
+import net.openid.appauth.TokenResponse;
 
 import org.json.JSONException;
 
@@ -45,25 +46,24 @@ public final class AccountViewModel extends AndroidViewModel {
 
     void restore() {
         status.setValue(R.string.account_busy);
-        worker.execute(() -> {
-            try {
-                String token = store.read();
-                main.post(() -> {
-                    if (closed) return;
-                    if (token == null) clearSession(R.string.account_local);
-                    else exchange(client.refresh(token), token);
-                });
-            } catch (IOException | GeneralSecurityException | RuntimeException e) {
-                clearSession(R.string.account_storage);
-            }
-        });
+        exchange(null);
     }
 
     private void clearSession(int message) {
         WorkoutQuery.changeProfile(() -> {
             try {
                 WorkoutProfiles.guest(getApplication());
-                store.clear();
+                WorkoutSync.cancel(getApplication());
+                String token = TokenExchange.clear(store);
+                if (token != null && message == R.string.account_local && !worker.isShutdown()) {
+                    worker.execute(() -> {
+                        try {
+                            client.logout(token);
+                        } catch (IOException ignored) {
+                            // Signing out locally must also work offline.
+                        }
+                    });
+                }
                 main.post(() -> {
                     username = null;
                     verifiedId = null;
@@ -89,50 +89,47 @@ public final class AccountViewModel extends AndroidViewModel {
             return;
         }
         status.setValue(R.string.account_busy);
-        exchange(response.createTokenExchangeRequest(), null);
+        exchange(response.createTokenExchangeRequest());
     }
 
-    private void exchange(TokenRequest request, String previous) {
-        client.service.performTokenRequest(request, (response, error) -> {
-            if (closed) return;
-            if (response == null || response.accessToken == null) {
-                if (error != null && "invalid_grant".equals(error.error)) {
-                    worker.execute(() -> clearSession(R.string.account_expired));
-                } else {
-                    status.setValue(previous == null ? R.string.account_unavailable : R.string.account_offline);
-                }
-                return;
-            }
-            String refresh = response.refreshToken == null ? previous : response.refreshToken;
-            if (refresh == null) {
-                status.setValue(R.string.account_unavailable);
-                return;
-            }
-            worker.execute(() -> {
-                try {
-                    store.save(refresh);
-                } catch (IOException | GeneralSecurityException | RuntimeException e) {
-                    clearSession(R.string.account_storage);
+    private void exchange(TokenRequest request) {
+        worker.execute(() -> {
+            TokenResponse response;
+            int unavailable = request == null ? R.string.account_offline : R.string.account_unavailable;
+            try {
+                response = TokenExchange.request(client, store, request);
+                if (response == null) {
+                    clearSession(R.string.account_local);
                     return;
                 }
-                try {
-                    UUID id = client.verifyAccount(response.accessToken);
-                    if (id == null) {
-                        clearSession(R.string.account_expired);
-                        return;
-                    }
-                    String name = KeycloakClient.displayUsername(response.accessToken);
-                    main.post(() -> {
-                        if (closed) return;
-                        username = name;
-                        verifiedId = id;
-                        expiresAt = response.accessTokenExpirationTime == null ? 0 : response.accessTokenExpirationTime;
-                        choose(WorkoutProfiles.Choice.CHECK);
-                    });
-                } catch (IOException | JSONException | IllegalArgumentException e) {
-                    status.postValue(R.string.account_offline);
+            } catch (AuthorizationException e) {
+                if ("invalid_grant".equals(e.error)) clearSession(R.string.account_expired);
+                else status.postValue(unavailable);
+                return;
+            } catch (InterruptedException e) {
+                status.postValue(unavailable);
+                return;
+            } catch (IOException | GeneralSecurityException | RuntimeException e) {
+                clearSession(R.string.account_storage);
+                return;
+            }
+            try {
+                UUID id = client.verifyAccount(response.accessToken);
+                if (id == null) {
+                    clearSession(R.string.account_expired);
+                    return;
                 }
-            });
+                String name = KeycloakClient.displayUsername(response.accessToken);
+                main.post(() -> {
+                    if (closed) return;
+                    username = name;
+                    verifiedId = id;
+                    expiresAt = response.accessTokenExpirationTime == null ? 0 : response.accessTokenExpirationTime;
+                    choose(WorkoutProfiles.Choice.CHECK);
+                });
+            } catch (IOException | JSONException | IllegalArgumentException e) {
+                status.postValue(R.string.account_offline);
+            }
         });
     }
 
@@ -143,6 +140,7 @@ public final class AccountViewModel extends AndroidViewModel {
         WorkoutQuery.changeProfile(() -> {
             try {
                 boolean entered = WorkoutProfiles.enter(getApplication(), id, choice);
+                if (entered) WorkoutSync.schedule(getApplication());
                 status.postValue(entered ? R.string.account_connected : R.string.account_choice);
             } catch (RuntimeException e) {
                 status.postValue(R.string.account_profile_error);
@@ -156,22 +154,7 @@ public final class AccountViewModel extends AndroidViewModel {
 
     void logout() {
         status.setValue(R.string.account_busy);
-        worker.execute(() -> {
-            String token = null;
-            try {
-                token = store.read();
-            } catch (IOException | GeneralSecurityException | RuntimeException ignored) {
-                // Local sign-out must work with a damaged session too.
-            }
-            clearSession(R.string.account_local);
-            if (token != null) {
-                try {
-                    client.logout(token);
-                } catch (IOException ignored) {
-                    // Local sign-out also works offline.
-                }
-            }
-        });
+        clearSession(R.string.account_local);
     }
 
     @Override protected void onCleared() {

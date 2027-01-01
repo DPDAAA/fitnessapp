@@ -77,7 +77,7 @@ public final class SessionRepository {
         String query = "SELECT s." + WorkoutDbHelper.COL_SESSION_ID + ", s." + WorkoutDbHelper.COL_SESSION_START + ", s." + WorkoutDbHelper.COL_SESSION_END + ", " +
                 "COUNT(DISTINCT se." + WorkoutDbHelper.COL_SESSION_EX_ID + ") as exercise_count, " +
                 "SUM(CASE WHEN es." + WorkoutDbHelper.COL_SET_COMPLETED + " = 1 THEN 1 ELSE 0 END) as completed_sets, " +
-                "SUM(CASE WHEN es." + WorkoutDbHelper.COL_SET_COMPLETED + " = 1 AND es." + WorkoutDbHelper.COL_SET_WEIGHT + " IS NOT NULL AND es." + WorkoutDbHelper.COL_SET_REPS + " IS NOT NULL THEN (es." + WorkoutDbHelper.COL_SET_WEIGHT + " * es." + WorkoutDbHelper.COL_SET_REPS + ") ELSE 0 END) as total_volume, p.name AS preset_name " +
+                "SUM(CASE WHEN es." + WorkoutDbHelper.COL_SET_COMPLETED + " = 1 AND es." + WorkoutDbHelper.COL_SET_WEIGHT + " IS NOT NULL AND es." + WorkoutDbHelper.COL_SET_REPS + " IS NOT NULL THEN (es." + WorkoutDbHelper.COL_SET_WEIGHT + " * es." + WorkoutDbHelper.COL_SET_REPS + ") ELSE 0 END) as total_volume, COALESCE(p.name,s.preset_snapshot) AS preset_name " +
                 "FROM " + WorkoutDbHelper.TABLE_SESSION + " s " +
                 "LEFT JOIN workout_preset p ON p.id=s.preset_id " +
                 "LEFT JOIN " + WorkoutDbHelper.TABLE_SESSION_EX + " se ON s." + WorkoutDbHelper.COL_SESSION_ID + " = se." + WorkoutDbHelper.COL_SESSION_EX_SESSION_ID + " " +

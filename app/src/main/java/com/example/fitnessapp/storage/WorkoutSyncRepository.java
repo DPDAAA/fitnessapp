@@ -48,6 +48,12 @@ public final class WorkoutSyncRepository {
         return !WorkoutDbHelper.DATABASE_NAME.equals(profile) && profile.equals(WorkoutProfiles.current(context));
     }
 
+    public boolean hasReadyChanges() {
+        return activeAccount() && android.database.DatabaseUtils.longForQuery(db,
+                "SELECT EXISTS(SELECT 1 FROM deleted_workout) OR EXISTS(SELECT 1 FROM workout_session "
+                        + "WHERE status=1 AND local_revision>synced_revision)", null) != 0;
+    }
+
     public List<Change> pending(int limit) {
         if (limit < 1) throw new IllegalArgumentException("Expected a positive limit");
         List<Change> changes = new ArrayList<>();
