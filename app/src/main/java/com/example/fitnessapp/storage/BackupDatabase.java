@@ -7,6 +7,7 @@ import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
 import java.io.File;
 import java.io.IOException;
+import java.util.UUID;
 
 /** Copy only application data, never schema objects or journal files from a backup. */
 public final class BackupDatabase {
@@ -17,7 +18,7 @@ public final class BackupDatabase {
     };
     private static final String[] COLUMNS = {
             "id,name,muscle_group", "id,name,created_at", "id,preset_id,exercise_id,order_index",
-            "id,preset_id,start_time,end_time,status", "id,session_id,exercise_id,name,muscle_group,order_index",
+            "id,preset_id,start_time,end_time,status,sync_id", "id,session_id,exercise_id,name,muscle_group,order_index",
             "id,session_exercise_id,set_number,reps,weight,is_completed,note"
     };
 
@@ -68,6 +69,20 @@ public final class BackupDatabase {
         }
         checkRelations(db);
         checkSessions(db);
+        if (declaredVersion >= 6) {
+            try (Cursor ids = db.rawQuery("SELECT sync_id FROM workout_session", null)) {
+                while (ids.moveToNext()) validateId(ids.getString(0));
+            }
+        }
+    }
+
+    private static void validateId(String value) throws IOException {
+        try {
+            if (value != null && UUID.fromString(value).toString().equals(value)) return;
+        } catch (IllegalArgumentException ignored) {
+            // Report malformed and non-canonical IDs as an invalid backup.
+        }
+        throw new IOException("Ungültige Trainings-ID.");
     }
 
     private static void checkRelations(SQLiteDatabase db) throws IOException {
@@ -85,6 +100,9 @@ public final class BackupDatabase {
 
     private static String select(int index, int version) {
         String columns = COLUMNS[index];
+        if (version < 6 && TABLES[index].equals("workout_session")) {
+            columns = columns.replace(",sync_id", "");
+        }
         // Version 3 predates set notes.
         if (version == 3 && TABLES[index].equals("exercise_set")) {
             columns = columns.replace(",note", ",'' AS note");
@@ -121,6 +139,10 @@ public final class BackupDatabase {
             // Recheck under the write lock, even if the user already confirmed the preview.
             checkSessions(target);
             checkSessions(source);
+            // A local restore is not a request to delete server data. Never import another
+            // profile's acknowledgements or pending deletes from an archive.
+            target.execSQL("UPDATE sync_context SET generation=generation+1");
+            target.execSQL("UPDATE workout_session SET server_version=0 WHERE server_version>0");
             for (int i = TABLES.length - 1; i >= 0; i--) {
                 target.delete(TABLES[i], null, null);
             }
@@ -138,6 +160,11 @@ public final class BackupDatabase {
                                 case Cursor.FIELD_TYPE_STRING: values.put(name, rows.getString(column)); break;
                                 default: throw new IOException("Ungültiger Spaltentyp.");
                             }
+                        }
+                        if (TABLES[i].equals("workout_session")) {
+                            if (version < 6) values.put("sync_id", UUID.randomUUID().toString());
+                            else validateId(values.getAsString("sync_id"));
+                            target.delete("deleted_workout", "sync_id=?", new String[]{values.getAsString("sync_id")});
                         }
                         if (target.insertOrThrow(TABLES[i], null, values) == -1) {
                             throw new IOException("Datensatz konnte nicht übernommen werden.");

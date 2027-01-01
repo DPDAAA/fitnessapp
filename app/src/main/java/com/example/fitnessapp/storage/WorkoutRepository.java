@@ -11,6 +11,7 @@ public final class WorkoutRepository implements AutoCloseable {
     public final SessionRepository sessions;
     public final SetRepository sets;
     public final StatisticsRepository statistics;
+    public final WorkoutSyncRepository sync;
 
     public WorkoutRepository(Context context) {
         helper = new WorkoutDbHelper(context);
@@ -21,6 +22,7 @@ public final class WorkoutRepository implements AutoCloseable {
         sessions = new SessionRepository(db, writes, presets);
         sets = new SetRepository(db, writes);
         statistics = new StatisticsRepository(db, sets);
+        sync = new WorkoutSyncRepository(db, context, helper.getDatabaseName());
     }
 
     @Override public void close() {

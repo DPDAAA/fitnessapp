@@ -156,9 +156,13 @@ public class WorkoutMigrationTest {
         db.execSQL("INSERT INTO workout_session VALUES(6,NULL,'2024-06-05 10:00','2024-06-05 11:30:15',1)");
         db.execSQL("INSERT INTO session_exercise VALUES(4,6,NULL,'Row','Back',0)");
         db.execSQL("INSERT INTO exercise_set VALUES(7,4,2,10,42.5,1)");
-        if (version == 4) {
+        if (version >= 4) {
             db.execSQL("ALTER TABLE exercise_set ADD COLUMN note TEXT NOT NULL DEFAULT ''");
             db.execSQL("UPDATE exercise_set SET note='Grip'");
+        }
+        if (version >= 5) {
+            db.execSQL("UPDATE workout_session SET start_time=?, end_time=?", new Object[]{
+                    TimeUtils.parseTimeMs("2024-06-05 10:00"), TimeUtils.parseTimeMs("2024-06-05 11:30:15")});
         }
         db.setVersion(version);
     }
@@ -193,15 +197,36 @@ public class WorkoutMigrationTest {
         }
     }
 
+    @Test public void v5GetsStableIdsForActiveAndCompletedSessions() {
+        try (SQLiteDatabase db = raw()) {
+            createModernFixture(db, 5);
+            db.execSQL("INSERT INTO workout_session VALUES(8,NULL,'1750000000000',NULL,0)");
+        }
+        String first;
+        try (WorkoutDbHelper helper = new WorkoutDbHelper(context)) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            checkModernData(db, "Grip");
+            first = text(db, "SELECT sync_id FROM workout_session WHERE id=6");
+            assertEquals(4, java.util.UUID.fromString(first).version());
+            assertEquals(2, number(db, "SELECT COUNT(DISTINCT sync_id) FROM workout_session "
+                    + "WHERE local_revision>synced_revision AND server_version=0"));
+        }
+        try (WorkoutDbHelper helper = new WorkoutDbHelper(context)) {
+            assertEquals(first, text(helper.getWritableDatabase(), "SELECT sync_id FROM workout_session WHERE id=6"));
+        }
+    }
+
     @Test public void oldBackupTimesAreConvertedDuringRestore() throws Exception {
-        for (int version = 3; version <= 4; version++) {
+        for (int version = 3; version <= 5; version++) {
             try (SQLiteDatabase snapshot = SQLiteDatabase.create(null)) {
                 createModernFixture(snapshot, version);
                 BackupDatabase.validate(snapshot, version);
                 BackupDatabase.restore(context, snapshot);
             }
             try (WorkoutDbHelper helper = new WorkoutDbHelper(context)) {
-                checkModernData(helper.getWritableDatabase(), version == 3 ? "" : "Grip");
+                SQLiteDatabase db = helper.getWritableDatabase();
+                checkModernData(db, version == 3 ? "" : "Grip");
+                assertEquals(4, java.util.UUID.fromString(text(db, "SELECT sync_id FROM workout_session")).version());
             }
         }
     }

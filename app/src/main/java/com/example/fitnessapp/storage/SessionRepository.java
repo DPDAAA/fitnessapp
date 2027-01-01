@@ -8,6 +8,7 @@ import com.example.fitnessapp.model.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /** Workout lifecycle, exercise snapshots and session history. */
 public final class SessionRepository {
@@ -107,6 +108,7 @@ public final class SessionRepository {
             }
 
             ContentValues cv = new ContentValues();
+            cv.put("sync_id", UUID.randomUUID().toString());
             cv.put(WorkoutDbHelper.COL_SESSION_PRESET_ID, presetId);
             cv.put(WorkoutDbHelper.COL_SESSION_START, startTime);
             cv.put(WorkoutDbHelper.COL_SESSION_STATUS, Session.STATUS_ACTIVE);
