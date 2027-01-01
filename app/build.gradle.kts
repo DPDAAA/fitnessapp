@@ -41,6 +41,7 @@ android {
 
     buildTypes {
         debug {
+            manifestPlaceholders["appAuthRedirectScheme"] = "de.abtismus.fitness.dev"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
         }
@@ -56,6 +57,7 @@ android {
 }
 
 dependencies {
+    debugImplementation(libs.appauth)
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.activity.ktx)

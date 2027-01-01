@@ -1,0 +1,15 @@
+<resources>
+    <string name="account_title">Abtismus-Konto</string>
+    <string name="account_login">Anmelden</string>
+    <string name="account_logout">Auf diesem Gerät abmelden</string>
+    <string name="account_retry">Erneut versuchen</string>
+    <string name="account_local">Du kannst ohne Konto trainieren. Deine Trainings bleiben vorerst auf diesem Gerät.</string>
+    <string name="account_connected">Angemeldet · Konto %1$s\nDeine Trainings werden noch nicht synchronisiert.</string>
+    <string name="account_busy">Konto wird geprüft …</string>
+    <string name="account_browser">Bitte melde dich im Browser an.</string>
+    <string name="account_unavailable">Anmeldung nicht möglich. Prüfe die Verbindung zum Server.</string>
+    <string name="account_offline">Konto momentan nicht erreichbar. Du kannst offline weitertrainieren.</string>
+    <string name="account_expired">Die Sitzung ist abgelaufen. Bitte melde dich erneut an.</string>
+    <string name="account_no_browser">Für die Anmeldung brauchst du einen Browser.</string>
+    <string name="account_storage">Die Sitzung konnte nicht sicher gespeichert werden. Bitte melde dich erneut an.</string>
+</resources>
