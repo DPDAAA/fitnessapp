@@ -21,4 +21,18 @@
     <string name="account_no_browser">Für die Anmeldung brauchst du einen Browser.</string>
     <string name="account_storage">Die Sitzung konnte nicht sicher gespeichert werden. Bitte melde dich erneut an.</string>
     <string name="account_sync_blocked">Einige Trainings konnten nicht synchronisiert werden. Deine lokalen Daten bleiben erhalten.</string>
+    <string name="conflict_hint">Für ein Training gibt es zwei unterschiedliche Stände. Du entscheidest, welcher übernommen wird.</string>
+    <string name="conflict_compare">Training vergleichen</string>
+    <string name="conflict_title">Welche Version behalten?</string>
+    <string name="conflict_device">Auf diesem Gerät</string>
+    <string name="conflict_server">Auf dem Server</string>
+    <string name="conflict_deleted">Training gelöscht</string>
+    <string name="conflict_later">Später</string>
+    <string name="conflict_apply">Übernehmen</string>
+    <string name="conflict_delete">Training löschen</string>
+    <string name="conflict_warning">Die gewählte Version ersetzt die andere auf allen Geräten.</string>
+    <string name="conflict_stale">Der Stand hat sich geändert. Das Training wird erneut geprüft.</string>
+    <string name="conflict_saved">Auswahl gespeichert. Der Abgleich folgt automatisch.</string>
+    <string name="conflict_free">Freies Training</string>
+    <string name="conflict_set">%1$s × %2$s kg</string>
 </resources>

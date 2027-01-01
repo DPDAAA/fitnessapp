@@ -1,6 +1,7 @@
 package com.example.fitnessapp.auth;
 
 import com.example.fitnessapp.storage.WorkoutExchange;
+import com.example.fitnessapp.storage.WorkoutExchange.Upload;
 import com.example.fitnessapp.storage.WorkoutSyncRepository.Change;
 import com.example.fitnessapp.storage.WorkoutSyncRepository.Operation;
 
@@ -67,7 +68,7 @@ final class WorkoutApi implements WorkoutExchange.Api {
         }
     }
 
-    @Override public boolean send(Change change, JSONObject payload) throws IOException, JSONException {
+    @Override public Upload send(Change change, JSONObject payload) throws IOException, JSONException {
         boolean create = change.operation == Operation.CREATE;
         boolean delete = change.operation == Operation.DELETE;
         HttpURLConnection http = open(create ? "" : "/" + change.workoutId + "?version=" + change.serverVersion);
@@ -81,12 +82,16 @@ final class WorkoutApi implements WorkoutExchange.Api {
                 }
             }
             int code = http.getResponseCode();
-            if (delete && (code == 204 || code == 404)) return true;
-            if (code == 400 || code == 404 || code == 409 || code == 413) return false;
+            if (delete && (code == 204 || code == 404)) return Upload.ACCEPTED;
+            if (code == 400 || code == 413) return Upload.INVALID;
+            if (code == 409 || (code == 404 && !create)) return Upload.CONFLICT;
             if (delete || (code != 200 && !(create && code == 201))) throw new IOException("Upload unavailable");
             JSONObject result = new JSONObject(body(http));
-            return result.getLong("version") == change.serverVersion + 1
-                    && change.workoutId.toString().equals(result.getJSONObject("workout").getString("id"));
+            if (result.getLong("version") != change.serverVersion + 1
+                    || !change.workoutId.toString().equals(result.getJSONObject("workout").getString("id"))) {
+                throw new IOException("Unexpected upload response");
+            }
+            return Upload.ACCEPTED;
         } finally {
             http.disconnect();
         }

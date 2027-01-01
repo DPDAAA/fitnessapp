@@ -15,6 +15,7 @@ import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
 import com.example.fitnessapp.storage.WorkoutDbHelper;
+import com.example.fitnessapp.storage.WorkoutConflict;
 import com.example.fitnessapp.storage.WorkoutExchange;
 import com.example.fitnessapp.storage.WorkoutProfiles;
 import com.example.fitnessapp.ui.WorkoutQuery;
@@ -35,6 +36,7 @@ public final class WorkoutSync extends Worker {
     private static final Constraints ONLINE = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED).build();
     static final MutableLiveData<String> blocked = new MutableLiveData<>();
+    static final MutableLiveData<WorkoutConflict> conflict = new MutableLiveData<>();
 
     public WorkoutSync(@NonNull Context app, @NonNull WorkerParameters parameters) {
         super(app, parameters);
@@ -56,6 +58,7 @@ public final class WorkoutSync extends Worker {
         manager.cancelUniqueWork(NOW);
         manager.cancelUniqueWork(PERIODIC);
         blocked.postValue(null);
+        conflict.postValue(null);
     }
 
     @NonNull @Override public Result doWork() {
@@ -73,6 +76,8 @@ public final class WorkoutSync extends Worker {
                 WorkoutExchange exchange = new WorkoutExchange(app, id, new WorkoutApi(token.accessToken), this::isStopped);
                 try {
                     boolean success = exchange.run();
+                    if (isStopped() || !profile.equals(WorkoutProfiles.current(app))) return Result.success();
+                    conflict.postValue(exchange.conflict);
                     blocked.postValue(success ? null : profile);
                 } finally {
                     if (exchange.changed) WorkoutQuery.downloaded.postValue(profile);

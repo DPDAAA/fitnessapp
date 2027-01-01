@@ -20,10 +20,12 @@ import java.util.function.BooleanSupplier;
 
 /** One authenticated pass. Never keep a database transaction open during HTTP. */
 public final class WorkoutExchange {
+    public enum Upload { ACCEPTED, CONFLICT, INVALID }
+
     public interface Api {
         JSONArray list(int offset) throws IOException, JSONException;
         JSONObject get(UUID id) throws IOException, JSONException; // null only for 404
-        boolean send(Change change, JSONObject payload) throws IOException, JSONException;
+        Upload send(Change change, JSONObject payload) throws IOException, JSONException;
     }
 
     private final Context context;
@@ -31,6 +33,7 @@ public final class WorkoutExchange {
     private final BooleanSupplier stopped;
     private final Api api;
     public boolean changed;
+    public WorkoutConflict conflict;
 
     public WorkoutExchange(Context context, UUID verifiedUser, Api api, BooleanSupplier stopped) {
         this.context = context;
@@ -69,15 +72,27 @@ public final class WorkoutExchange {
                     if (payload == null) continue;
                 }
                 check(db, epoch);
-                if (!api.send(change, payload)) {
-                    // A previous PUT may have committed just before losing the response.
+                Upload result = api.send(change, payload);
+                if (result == Upload.INVALID) {
+                    clean = false;
+                    continue;
+                }
+                if (result == Upload.CONFLICT) {
                     check(db, epoch);
-                    JSONObject current = change.operation == Operation.UPDATE ? api.get(change.workoutId) : null;
-                    if (current == null || current.getLong("version") != change.serverVersion + 1
-                            || !WorkoutPayload.sameContent(payload, current.getJSONObject("workout"))) {
-                        clean = false;
+                    JSONObject current = api.get(change.workoutId);
+                    check(db, epoch);
+                    if (current == null && change.operation == Operation.DELETE) {
+                        queue.acknowledgeDelete(change);
                         continue;
                     }
+                    WorkoutConflict candidate = new WorkoutConflict(change, payload, current);
+                    if (candidate.identical()) {
+                        candidate.resolve(context, WorkoutConflict.Choice.SERVER);
+                    } else {
+                        if (conflict == null && candidate.canResolve()) conflict = candidate;
+                        clean = false;
+                    }
+                    continue;
                 }
                 if (change.operation == Operation.DELETE) queue.acknowledgeDelete(change);
                 else queue.acknowledgeWrite(change, change.serverVersion + 1);

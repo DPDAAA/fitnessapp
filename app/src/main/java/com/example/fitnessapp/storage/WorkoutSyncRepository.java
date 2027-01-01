@@ -19,8 +19,8 @@ public final class WorkoutSyncRepository {
         public final long revision;
         public final long serverVersion;
         public final Operation operation;
-        private final String profile;
-        private final long generation;
+        final String profile;
+        final long generation;
 
         private Change(String profile, Cursor row) {
             this.profile = profile;

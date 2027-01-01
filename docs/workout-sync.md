@@ -25,7 +25,17 @@ SQLite-Trigger zählen Änderungen an Trainingszeiten, Status, Presetnamen, zuge
 4. Die App liest die Liste in Seiten zu 100 Einträgen und lädt fehlende oder neuere Trainings einzeln. Eine fehlende Zeile in der Liste genügt für eine Löschung nicht. Erst ein HTTP 404 für die einzelne UUID entfernt ein unverändertes, bestätigtes Training.
 5. Vor dem Speichern prüft die App in einer Transaktion erneut Profil, Wiederherstellungsgeneration, Serverversion und lokale Änderungen. SQLite-Version 7 bewahrt den Presetnamen heruntergeladener Trainings unabhängig von lokalen Vorlagen. Änderungen werden auf der Startseite sichtbar.
 
-Bei abweichenden Versionen oder abgelehnten Eingaben bleiben Änderungen lokal offen. Die Kontoansicht weist auf Probleme hin. Die manuelle Konfliktauflösung ist noch offen.
+## Unterschiedliche Fassungen eines Trainings
+
+Bei einem Versionskonflikt oder einem auf dem Server gelöschten Training prüft die App den aktuellen Einzelstand. Identische Inhalte werden automatisch bestätigt, auch wenn zwischenzeitlich mehrere Versionen entstanden sind. Ungültige Eingaben bleiben als Fehler offen.
+
+Unter **Einstellungen → Dein Konto → Training vergleichen** erscheint jeweils ein Konflikt. Die Auswahl gilt für das gesamte Training einschließlich Sätzen und Notizen.
+
+- **Auf diesem Gerät** behält die lokale Fassung oder die lokale Löschung. Der nächste Schreibversuch verwendet die verglichene Serverversion. Eine weitere Bearbeitung auf dem Server führt zu einem neuen Vergleich. Bei einer serverseitigen Löschung erhält das wiederhergestellte Training eine neue UUID.
+- **Auf dem Server** übernimmt den verglichenen Stand, einschließlich einer Löschung, in einer lokalen Transaktion. Eine ausstehende lokale Löschung wird dabei gegebenenfalls zurückgenommen.
+- **Später** lässt beide Fassungen unverändert. Offene Änderungen liegen in SQLite. Nach einem Neustart baut der nächste erfolgreiche Online-Abgleich den Vergleich neu auf.
+
+Vor der Übernahme prüft die App das aktive Konto, die Wiederherstellungsgeneration und den lokalen Änderungsstand. Eine inzwischen veraltete Auswahl wird verworfen. Laufende Trainings sind vom Vergleich ausgenommen.
 
 ## Übernahme und Backups
 

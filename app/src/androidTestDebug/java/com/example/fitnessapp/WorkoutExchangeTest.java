@@ -9,6 +9,9 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.fitnessapp.model.WorkoutSet;
 import com.example.fitnessapp.storage.WorkoutDbHelper;
 import com.example.fitnessapp.storage.WorkoutExchange;
+import com.example.fitnessapp.storage.WorkoutExchange.Upload;
+import com.example.fitnessapp.storage.WorkoutConflict;
+import com.example.fitnessapp.storage.WorkoutConflict.Choice;
 import com.example.fitnessapp.storage.WorkoutProfiles;
 import com.example.fitnessapp.storage.WorkoutRepository;
 import com.example.fitnessapp.storage.WorkoutSyncRepository.Change;
@@ -69,12 +72,12 @@ public class WorkoutExchangeTest implements WorkoutExchange.Api {
         return remote;
     }
 
-    @Override public boolean send(Change change, JSONObject payload) throws IOException, JSONException {
+    @Override public Upload send(Change change, JSONObject payload) throws IOException, JSONException {
         sent = change;
         if (offline) throw new IOException();
-        if (conflict) return false;
+        if (conflict) return Upload.CONFLICT;
         remote = payload == null ? null : new JSONObject().put("workout", payload).put("version", change.serverVersion + 1);
-        return true;
+        return Upload.ACCEPTED;
     }
 
     private boolean sync() throws Exception {
@@ -166,6 +169,97 @@ public class WorkoutExchangeTest implements WorkoutExchange.Api {
         assertFalse(sync());
         assertEquals(12, number("SELECT reps FROM exercise_set"));
         assertEquals(1, repo.sync.pending(1).size());
+    }
+
+    private WorkoutConflict dispute() throws Exception {
+        conflict = true;
+        WorkoutExchange pass = new WorkoutExchange(context, account, this, () -> false);
+        assertFalse(pass.run());
+        assertNotNull(pass.conflict);
+        return pass.conflict;
+    }
+
+    private WorkoutConflict editBoth() throws Exception {
+        workout();
+        sync();
+        db.execSQL("UPDATE exercise_set SET reps=12");
+        remote.put("version", 3);
+        return dispute();
+    }
+
+    @Test public void deviceChoiceRetriesAgainstComparedVersionOnly() throws Exception {
+        WorkoutConflict item = editBoth();
+        assertTrue(item.resolve(context, Choice.DEVICE));
+        assertFalse(item.resolve(context, Choice.SERVER));
+        assertEquals(3, repo.sync.pending(1).get(0).serverVersion);
+        assertEquals(12, number("SELECT reps FROM exercise_set"));
+        conflict = false;
+        assertTrue(sync());
+        assertEquals(Operation.UPDATE, sent.operation);
+        assertEquals(4, remote.getLong("version"));
+        assertTrue(repo.sync.pending(1).isEmpty());
+    }
+
+    @Test public void serverChoiceReplacesNestedRowsWithoutEcho() throws Exception {
+        WorkoutConflict item = editBoth();
+        assertTrue(item.resolve(context, Choice.SERVER));
+        assertEquals(8, number("SELECT reps FROM exercise_set"));
+        assertEquals(3, number("SELECT server_version FROM workout_session"));
+        assertTrue(repo.sync.pending(1).isEmpty());
+        assertFalse(item.resolve(context, Choice.DEVICE));
+    }
+
+    @Test public void oldDecisionCannotReplaceNewEditsRestoresOrGuestData() throws Exception {
+        WorkoutConflict item = editBoth();
+        db.execSQL("UPDATE exercise_set SET reps=18");
+        assertFalse(item.resolve(context, Choice.SERVER));
+        item = dispute();
+        db.execSQL("UPDATE sync_context SET generation=generation+1");
+        assertFalse(item.resolve(context, Choice.DEVICE));
+        item = dispute();
+        WorkoutProfiles.guest(context);
+        assertFalse(item.resolve(context, Choice.SERVER));
+        assertEquals(18, number("SELECT reps FROM exercise_set"));
+    }
+
+    @Test public void remoteDeletionCanBeAcceptedOrRecoveredWithNewIdentity() throws Exception {
+        editBoth();
+        UUID old = sent.workoutId;
+        remote = null;
+        assertTrue(dispute().resolve(context, Choice.DEVICE));
+        Change recovered = repo.sync.pending(1).get(0);
+        assertNotEquals(old, recovered.workoutId);
+        assertEquals(Operation.CREATE, recovered.operation);
+        assertEquals(12, number("SELECT reps FROM exercise_set"));
+        assertEquals(1, number("SELECT COUNT(*) FROM workout_session"));
+        assertTrue(dispute().resolve(context, Choice.SERVER));
+        assertEquals(0, number("SELECT COUNT(*) FROM exercise_set"));
+        assertTrue(repo.sync.pending(1).isEmpty());
+    }
+
+    @Test public void localDeletionCanBeCancelledOrConfirmedForNewVersion() throws Exception {
+        editBoth();
+        db.execSQL("DELETE FROM workout_session");
+        assertTrue(dispute().resolve(context, Choice.SERVER));
+        assertEquals(8, number("SELECT reps FROM exercise_set"));
+        assertTrue(repo.sync.pending(1).isEmpty());
+        db.execSQL("DELETE FROM workout_session");
+        remote.put("version", 4);
+        assertTrue(dispute().resolve(context, Choice.DEVICE));
+        Change deletion = repo.sync.pending(1).get(0);
+        assertEquals(Operation.DELETE, deletion.operation);
+        assertEquals(4, deletion.serverVersion);
+    }
+
+    @Test public void identicalRestoredSnapshotAdoptsLatestVersionWithoutReplacingRows() throws Exception {
+        long session = workout();
+        sync();
+        db.execSQL("UPDATE workout_session SET synced_revision=0,server_version=0");
+        remote.put("version", 7);
+        conflict = true;
+        assertTrue(sync());
+        assertEquals(session, number("SELECT id FROM workout_session WHERE server_version=7"));
+        assertTrue(repo.sync.pending(1).isEmpty());
     }
 
     @Test public void ignoresActiveAndStopsAfterSignOut() throws Exception {
