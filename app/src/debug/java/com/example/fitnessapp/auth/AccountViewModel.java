@@ -19,7 +19,6 @@ import org.json.JSONException;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -31,7 +30,7 @@ public final class AccountViewModel extends AndroidViewModel {
     private final SessionStore store;
     private boolean closed;
     private long expiresAt;
-    String shortId;
+    String username;
 
     public AccountViewModel(@NonNull Application app) {
         super(app);
@@ -102,14 +101,14 @@ public final class AccountViewModel extends AndroidViewModel {
                     return;
                 }
                 try {
-                    UUID id = client.profile(response.accessToken);
-                    if (id == null) {
+                    if (!client.verifyAccount(response.accessToken)) {
                         clearSession(R.string.account_expired);
                         return;
                     }
+                    String name = KeycloakClient.displayUsername(response.accessToken);
                     main.post(() -> {
                         if (closed) return;
-                        shortId = id.toString().substring(0, 8);
+                        username = name;
                         expiresAt = response.accessTokenExpirationTime == null ? 0 : response.accessTokenExpirationTime;
                         status.setValue(R.string.account_connected);
                     });
@@ -126,7 +125,7 @@ public final class AccountViewModel extends AndroidViewModel {
 
     void logout() {
         status.setValue(R.string.account_busy);
-        shortId = null;
+        username = null;
         worker.execute(() -> {
             String token = null;
             try {

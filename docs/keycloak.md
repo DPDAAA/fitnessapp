@@ -14,7 +14,7 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 .\gradlew.bat :app:installDebug
 ```
 
-3. In der Dev-App unter **Einstellungen → Abtismus-Konto → Anmelden** den Browser öffnen und das Testkonto anmelden. Bei Erfolg erscheint die gekürzte interne ID aus `GET /api/v1/me`. Die lokale Trainingsdatenbank bleibt bei An- und Abmeldung unverändert. Es werden keine Trainings übertragen.
+3. In der Dev-App unter **Einstellungen → Dein Konto → Anmelden** den Browser öffnen und das Testkonto anmelden. Nach erfolgreicher Prüfung durch `GET /api/v1/me` erscheint der Keycloak-Nutzername aus `preferred_username`. Fehlt er, zeigt die App nur „Angemeldet“. Die interne ID bleibt unsichtbar. Die lokale Trainingsdatenbank bleibt bei An- und Abmeldung unverändert. Es werden keine Trainings übertragen.
 4. Zum Beenden in der App abmelden und die beiden Weiterleitungen entfernen.
 
 ```powershell

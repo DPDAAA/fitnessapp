@@ -1,10 +1,12 @@
 <resources>
-    <string name="account_title">Abtismus-Konto</string>
+    <string name="account_title">Dein Konto</string>
     <string name="account_login">Anmelden</string>
     <string name="account_logout">Auf diesem Gerät abmelden</string>
     <string name="account_retry">Erneut versuchen</string>
     <string name="account_local">Du kannst ohne Konto trainieren. Deine Trainings bleiben vorerst auf diesem Gerät.</string>
-    <string name="account_connected">Angemeldet · Konto %1$s\nDeine Trainings werden noch nicht synchronisiert.</string>
+    <string name="account_connected">Angemeldet</string>
+    <string name="account_connected_as">Angemeldet als %1$s</string>
+    <string name="account_sync_hint">Deine Trainings werden noch nicht synchronisiert.</string>
     <string name="account_busy">Konto wird geprüft …</string>
     <string name="account_browser">Bitte melde dich im Browser an.</string>
     <string name="account_unavailable">Anmeldung nicht möglich. Prüfe die Verbindung zum Server.</string>

@@ -3,6 +3,7 @@ package com.example.fitnessapp.auth;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.Base64;
 
 import net.openid.appauth.AppAuthConfiguration;
 import net.openid.appauth.AuthorizationRequest;
@@ -59,7 +60,7 @@ final class KeycloakClient {
     static AuthorizationRequest loginRequest() {
         return new AuthorizationRequest.Builder(CONFIG, CLIENT,
                 ResponseTypeValues.CODE, Uri.parse("de.abtismus.fitness.dev:/oauth2redirect"))
-                .setScope("openid").setPrompt("login").build();
+                .setScope("openid profile").setPrompt("login").build();
     }
 
     Intent login() {
@@ -71,19 +72,35 @@ final class KeycloakClient {
                 .setRefreshToken(token).build();
     }
 
-    UUID profile(String accessToken) throws IOException, JSONException {
+    // Display only, after /me has verified this exact token. Never use a name for authorization.
+    static String displayUsername(String accessToken) {
+        String[] parts = accessToken.split("\\.", -1);
+        if (parts.length != 3) return null;
+        try {
+            byte[] data = Base64.decode(parts[1], Base64.URL_SAFE | Base64.NO_WRAP);
+            Object value = new JSONObject(new String(data, StandardCharsets.UTF_8)).opt("preferred_username");
+            if (!(value instanceof String)) return null;
+            String name = ((String) value).trim();
+            return name.isEmpty() ? null : name;
+        } catch (IllegalArgumentException | JSONException ignored) {
+            return null;
+        }
+    }
+
+    boolean verifyAccount(String accessToken) throws IOException, JSONException {
         HttpURLConnection connection = open(ME);
         try {
             connection.setRequestProperty("Authorization", "Bearer " + accessToken);
             int status = connection.getResponseCode();
-            if (status == 401 || status == 403) return null;
+            if (status == 401 || status == 403) return false;
             if (status != 200) throw new IOException("Profile unavailable");
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                     connection.getInputStream(), StandardCharsets.UTF_8))) {
                 StringBuilder body = new StringBuilder();
                 String line;
                 while ((line = reader.readLine()) != null) body.append(line);
-                return UUID.fromString(new JSONObject(body.toString()).getString("id"));
+                UUID.fromString(new JSONObject(body.toString()).getString("id"));
+                return true;
             }
         } finally {
             connection.disconnect();

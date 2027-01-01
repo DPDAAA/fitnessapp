@@ -28,13 +28,16 @@ public final class AccountFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         account = new ViewModelProvider(requireActivity()).get(AccountViewModel.class);
         TextView status = view.findViewById(R.id.account_status);
+        TextView syncHint = view.findViewById(R.id.account_sync_hint);
         Button action = view.findViewById(R.id.account_action);
         Button forget = view.findViewById(R.id.account_forget);
         forget.setOnClickListener(v -> account.logout());
         account.status.observe(getViewLifecycleOwner(), message -> {
             boolean connected = message == R.string.account_connected;
             boolean retry = message == R.string.account_offline;
-            status.setText(connected ? getString(message, account.shortId) : getString(message));
+            status.setText(connected && account.username != null
+                    ? getString(R.string.account_connected_as, account.username) : getString(message));
+            syncHint.setVisibility(connected ? View.VISIBLE : View.GONE);
             forget.setVisibility(retry ? View.VISIBLE : View.GONE);
             action.setEnabled(message != R.string.account_busy && message != R.string.account_browser);
             action.setText(connected ? R.string.account_logout : retry ? R.string.account_retry : R.string.account_login);

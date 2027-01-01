@@ -25,6 +25,7 @@ public class AccountTest {
         assertEquals("fitness-android-dev", first.clientId);
         assertEquals("de.abtismus.fitness.dev:/oauth2redirect", first.redirectUri.toString());
         assertEquals("code", first.responseType);
+        assertEquals("openid profile", first.scope);
         assertEquals("S256", first.codeVerifierChallengeMethod);
         assertNotNull(first.codeVerifier);
         assertNotNull(first.state);
@@ -33,6 +34,19 @@ public class AccountTest {
         assertNotEquals(first.nonce, next.nonce);
         assertNotEquals(first.codeVerifier, next.codeVerifier);
         assertFalse(first.toUri().toString().contains(first.codeVerifier));
+    }
+
+    @Test public void displayUsesOnlyThePreferredUsername() {
+        assertEquals("Jörg", KeycloakClient.displayUsername(token("{\"preferred_username\":\"Jörg\"}")));
+        assertNull(KeycloakClient.displayUsername(token("{\"sub\":\"internal-id\",\"email\":\"a@example.org\"}")));
+        assertNull(KeycloakClient.displayUsername(token("{\"preferred_username\":\"  \"}")));
+        assertNull(KeycloakClient.displayUsername("invalid"));
+    }
+
+    private String token(String claims) {
+        return "header." + android.util.Base64.encodeToString(claims.getBytes(StandardCharsets.UTF_8),
+                android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING)
+                + ".signature";
     }
 
     @Test public void sessionSurvivesReopeningAndIsRemovedOnLogout() throws Exception {
