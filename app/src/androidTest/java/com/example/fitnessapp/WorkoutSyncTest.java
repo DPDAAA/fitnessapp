@@ -71,6 +71,24 @@ public class WorkoutSyncTest {
         }
     }
 
+    @Test public void readyCountIncludesCompletedWorkoutsAndDeletesButNotActiveSessions() {
+        try (WorkoutRepository repo = login(); WorkoutDbHelper helper = new WorkoutDbHelper(context)) {
+            long first = repo.sessions.startSession(null, "1000");
+            assertEquals(0, repo.sync.readyCount());
+            repo.sessions.completeSession(first, "2000");
+            assertEquals(1, repo.sync.readyCount());
+            assertTrue(repo.sync.acknowledgeWrite(only(repo), 1));
+            assertEquals(0, repo.sync.readyCount());
+            helper.getWritableDatabase().delete("workout_session", "id=?", new String[]{Long.toString(first)});
+            assertEquals(1, repo.sync.readyCount());
+            long second = repo.sessions.startSession(null, "3000");
+            repo.sessions.completeSession(second, "4000");
+            assertEquals(2, repo.sync.readyCount());
+            WorkoutProfiles.guest(context);
+            assertEquals(0, repo.sync.readyCount());
+        }
+    }
+
     @Test public void acknowledgementNeverSwallowsConcurrentSetEdits() {
         try (WorkoutRepository repo = login()) {
             long session = repo.sessions.startSession(null, "1000");

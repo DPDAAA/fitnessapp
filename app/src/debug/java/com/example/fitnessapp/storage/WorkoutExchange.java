@@ -33,6 +33,7 @@ public final class WorkoutExchange {
     private final BooleanSupplier stopped;
     private final Api api;
     public boolean changed;
+    public boolean pending;
     public WorkoutConflict conflict;
 
     public WorkoutExchange(Context context, UUID verifiedUser, Api api, BooleanSupplier stopped) {
@@ -98,6 +99,8 @@ public final class WorkoutExchange {
                 else queue.acknowledgeWrite(change, change.serverVersion + 1);
             }
             pull(db, epoch);
+            check(db, epoch);
+            pending = queue.hasReadyChanges();
             return clean;
         }
     }

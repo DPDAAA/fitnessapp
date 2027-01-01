@@ -25,6 +25,14 @@ SQLite-Trigger zählen Änderungen an Trainingszeiten, Status, Presetnamen, zuge
 4. Die App liest die Liste in Seiten zu 100 Einträgen und lädt fehlende oder neuere Trainings einzeln. Eine fehlende Zeile in der Liste genügt für eine Löschung nicht. Erst ein HTTP 404 für die einzelne UUID entfernt ein unverändertes, bestätigtes Training.
 5. Vor dem Speichern prüft die App in einer Transaktion erneut Profil, Wiederherstellungsgeneration, Serverversion und lokale Änderungen. SQLite-Version 7 bewahrt den Presetnamen heruntergeladener Trainings unabhängig von lokalen Vorlagen. Änderungen werden auf der Startseite sichtbar.
 
+## Status in den Einstellungen
+
+Unter **Dein Konto** zeigt die App den letzten erfolgreichen Abgleich und gegebenenfalls die Anzahl offener Änderungen an. Jedes abgeschlossene Training zählt höchstens einmal. Offene Löschungen zählen mit, laufende Trainings bleiben außen vor. Ein Fehler oder ein unvollständiger Durchlauf verschiebt den Zeitpunkt des letzten Erfolgs nicht. Status und Zeitstempel werden auf dem Gerät pro Konto gespeichert.
+
+**Jetzt synchronisieren** fordert bei WorkManager einen Abgleich ohne die übliche kurze Verzögerung an. Das ist zum Beispiel sinnvoll, wenn der Server nach einer Pause gerade wieder läuft. Während ein Auftrag läuft oder auf eine Netzwerkverbindung wartet, ist der Button deaktiviert. Wenn beim Öffnen der App schon die Kontoprüfung scheitert, steht **Erneut versuchen** zur Verfügung.
+
+Eine Netzwerkverbindung garantiert keine Verbindung zum Server. Bei einem vorübergehenden Verbindungsfehler bleiben die Änderungen lokal gespeichert. WorkManager versucht es mit wachsenden Abständen erneut. Die App kennt keine festen Betriebszeiten und kann den Server nicht starten.
+
 ## Unterschiedliche Fassungen eines Trainings
 
 Bei einem Versionskonflikt oder einem auf dem Server gelöschten Training prüft die App den aktuellen Einzelstand. Identische Inhalte werden automatisch bestätigt, auch wenn zwischenzeitlich mehrere Versionen entstanden sind. Ungültige Eingaben bleiben als Fehler offen.

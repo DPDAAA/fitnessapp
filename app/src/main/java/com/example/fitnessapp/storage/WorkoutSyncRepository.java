@@ -54,6 +54,14 @@ public final class WorkoutSyncRepository {
                         + "WHERE status=1 AND local_revision>synced_revision)", null) != 0;
     }
 
+    /** One outstanding change per completed workout, including pending deletions. */
+    public long readyCount() {
+        if (!activeAccount()) return 0;
+        return android.database.DatabaseUtils.longForQuery(db,
+                "SELECT (SELECT COUNT(*) FROM deleted_workout) + (SELECT COUNT(*) FROM workout_session "
+                        + "WHERE status=1 AND local_revision>synced_revision)", null);
+    }
+
     public List<Change> pending(int limit) {
         if (limit < 1) throw new IllegalArgumentException("Expected a positive limit");
         List<Change> changes = new ArrayList<>();

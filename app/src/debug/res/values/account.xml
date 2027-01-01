@@ -12,7 +12,23 @@
     <string name="account_profile_error">Profilwechsel fehlgeschlagen. Bitte versuche es erneut.</string>
     <string name="account_connected">Angemeldet</string>
     <string name="account_connected_as">Angemeldet als %1$s</string>
-    <string name="account_sync_hint">Abgeschlossene Trainings werden bei bestehender Verbindung automatisch synchronisiert.</string>
+    <string name="account_sync_hint">Abgeschlossene Trainings werden automatisch synchronisiert.</string>
+    <string name="sync_now">Jetzt synchronisieren</string>
+    <string name="sync_running">Synchronisierung läuft …</string>
+    <string name="sync_waiting">Synchronisierung vorgemerkt</string>
+    <string name="sync_success">Trainings synchronisiert</string>
+    <string name="sync_pending">Änderungen ausstehend</string>
+    <string name="sync_retry">Abgleich nicht möglich</string>
+    <string name="sync_retry_detail">Deine Daten sind lokal gespeichert. Die App versucht es automatisch erneut.</string>
+    <string name="sync_sign_in">Anmeldung prüfen</string>
+    <string name="sync_attention">Synchronisierung unvollständig</string>
+    <string name="sync_conflict">Konflikt erkannt</string>
+    <string name="sync_last">Zuletzt synchronisiert am %1$s</string>
+    <string name="sync_never">Noch kein erfolgreicher Abgleich</string>
+    <plurals name="sync_changes">
+        <item quantity="one">%d offene Änderung</item>
+        <item quantity="other">%d offene Änderungen</item>
+    </plurals>
     <string name="account_busy">Konto wird geprüft …</string>
     <string name="account_browser">Bitte melde dich im Browser an.</string>
     <string name="account_unavailable">Anmeldung nicht möglich. Prüfe die Verbindung zum Server.</string>

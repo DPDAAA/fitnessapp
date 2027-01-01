@@ -38,7 +38,7 @@ public final class AccountFragment extends Fragment {
         TextView syncHint = view.findViewById(R.id.account_sync_hint);
         Button action = view.findViewById(R.id.account_action);
         Button forget = view.findViewById(R.id.account_forget);
-        WorkoutSync.blocked.observe(getViewLifecycleOwner(), profile -> renderSync(view));
+        new SyncPanel(view, getViewLifecycleOwner(), account);
         WorkoutSync.conflict.observe(getViewLifecycleOwner(), conflict -> renderSync(view));
         account.status.observe(getViewLifecycleOwner(), message -> {
             boolean connected = message == R.string.account_connected;
@@ -82,9 +82,8 @@ public final class AccountFragment extends Fragment {
         compare.setVisibility(available ? View.VISIBLE : View.GONE);
         if (!available && comparison != null) comparison.dismiss();
         if (!connected) return;
-        boolean blocked = WorkoutProfiles.current(requireContext()).equals(WorkoutSync.blocked.getValue());
         TextView hint = view.findViewById(R.id.account_sync_hint);
-        hint.setText(available ? R.string.conflict_hint : blocked ? R.string.account_sync_blocked : R.string.account_sync_hint);
+        hint.setText(available ? R.string.conflict_hint : R.string.account_sync_hint);
         Button logout = view.findViewById(R.id.account_action);
         logout.setBackgroundTintList(android.content.res.ColorStateList.valueOf(requireContext().getColor(
                 available ? R.color.black_surface_light : R.color.dark_red)));

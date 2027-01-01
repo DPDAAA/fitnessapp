@@ -19,6 +19,7 @@ import com.example.fitnessapp.storage.WorkoutConflict;
 import com.example.fitnessapp.storage.WorkoutExchange;
 import com.example.fitnessapp.storage.WorkoutProfiles;
 import com.example.fitnessapp.ui.WorkoutQuery;
+import com.example.fitnessapp.auth.SyncStatus.Outcome;
 
 import net.openid.appauth.AuthorizationException;
 import net.openid.appauth.TokenResponse;
@@ -35,7 +36,7 @@ public final class WorkoutSync extends Worker {
     private static final String PERIODIC = "workouts-periodic";
     private static final Constraints ONLINE = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED).build();
-    static final MutableLiveData<String> blocked = new MutableLiveData<>();
+    static final String IMMEDIATE = "workout-sync-once";
     static final MutableLiveData<WorkoutConflict> conflict = new MutableLiveData<>();
 
     public WorkoutSync(@NonNull Context app, @NonNull WorkerParameters parameters) {
@@ -48,17 +49,32 @@ public final class WorkoutSync extends Worker {
         manager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
                 new PeriodicWorkRequest.Builder(WorkoutSync.class, 15, TimeUnit.MINUTES)
                         .setInitialDelay(15, TimeUnit.MINUTES).setConstraints(ONLINE).build());
+        enqueue(manager, 2);
+    }
+
+    static void syncNow(Context context) {
+        if (WorkoutDbHelper.DATABASE_NAME.equals(WorkoutProfiles.current(context))) return;
+        enqueue(WorkManager.getInstance(context), 0);
+    }
+
+    private static void enqueue(WorkManager manager, int delay) {
         manager.enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE,
                 new OneTimeWorkRequest.Builder(WorkoutSync.class)
-                        .setInitialDelay(2, TimeUnit.SECONDS).setConstraints(ONLINE).build());
+                        .addTag(IMMEDIATE).setInitialDelay(delay, TimeUnit.SECONDS).setConstraints(ONLINE).build());
     }
 
     static void cancel(Context context) {
         WorkManager manager = WorkManager.getInstance(context);
         manager.cancelUniqueWork(NOW);
         manager.cancelUniqueWork(PERIODIC);
-        blocked.postValue(null);
         conflict.postValue(null);
+    }
+
+    private Result finish(String profile, Outcome outcome) {
+        if (!isStopped()) SyncStatus.record(getApplicationContext(), profile, outcome);
+        if (outcome == Outcome.RETRY) return Result.retry();
+        if (outcome == Outcome.SIGN_IN) return Result.failure();
+        return Result.success();
     }
 
     @NonNull @Override public Result doWork() {
@@ -69,29 +85,26 @@ public final class WorkoutSync extends Worker {
             KeycloakClient client = new KeycloakClient(app);
             try {
                 TokenResponse token = TokenExchange.request(client, new SessionStore(app), null);
-                if (token == null || isStopped()) return Result.success();
+                if (isStopped()) return Result.success();
+                if (token == null) return finish(profile, Outcome.SIGN_IN);
                 UUID id = client.verifyAccount(token.accessToken);
-                if (id == null) return Result.retry();
-                if (!profile.equals(WorkoutProfiles.databaseFor(id))) return Result.failure();
+                if (id == null || !profile.equals(WorkoutProfiles.databaseFor(id))) return finish(profile, Outcome.SIGN_IN);
                 WorkoutExchange exchange = new WorkoutExchange(app, id, new WorkoutApi(token.accessToken), this::isStopped);
                 try {
                     boolean success = exchange.run();
                     if (isStopped() || !profile.equals(WorkoutProfiles.current(app))) return Result.success();
                     conflict.postValue(exchange.conflict);
-                    blocked.postValue(success ? null : profile);
+                    return finish(profile, !success ? Outcome.BLOCKED :
+                            exchange.pending ? Outcome.PENDING : Outcome.SUCCESS);
                 } finally {
                     if (exchange.changed) WorkoutQuery.downloaded.postValue(profile);
                 }
-                return Result.success();
             } catch (AuthorizationException e) {
-                if (!"invalid_grant".equals(e.error)) return Result.retry();
-                blocked.postValue(profile);
-                return Result.failure();
+                return finish(profile, "invalid_grant".equals(e.error) ? Outcome.SIGN_IN : Outcome.RETRY);
             } catch (GeneralSecurityException e) {
-                blocked.postValue(profile);
-                return Result.failure();
+                return finish(profile, Outcome.SIGN_IN);
             } catch (IOException | InterruptedException | JSONException e) {
-                return Result.retry();
+                return finish(profile, Outcome.RETRY);
             } finally {
                 client.service.dispose();
             }
