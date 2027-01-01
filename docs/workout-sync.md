@@ -45,6 +45,31 @@ Unter **Einstellungen → Dein Konto → Training vergleichen** erscheint jeweil
 
 Vor der Übernahme prüft die App das aktive Konto, die Wiederherstellungsgeneration und den lokalen Änderungsstand. Eine inzwischen veraltete Auswahl wird verworfen. Laufende Trainings sind vom Vergleich ausgenommen.
 
+## Integrationstests mit lokalem Backend
+
+`LiveWorkoutSyncTest` prüft die Debug-App mit Keycloak, der HTTP-API und PostgreSQL. Die normale Android-Testsuite überspringt diese beiden Tests ohne das Argument `liveAccount`. Die Backend-Tests im separaten Repository prüfen zusätzlich die Trennung zweier Nutzer mit einem Test-Identitätsanbieter.
+
+1. Einen separaten Emulator und einen leeren, ausschließlich für Tests verwendeten Account einrichten. Backend und ADB-Weiterleitungen wie in [Android-Anmeldung](keycloak.md) starten.
+2. Im Android-Projekt die Test-App installieren und in der Dev-App über den Browser anmelden. Die Tests verwenden die vorhandene Sitzung. Zugangsdaten gehören nicht in die Kommandozeile.
+
+```powershell
+.\gradlew.bat :app:installDebug :app:installDebugAndroidTest
+```
+
+3. Nach der Anmeldung in PowerShell den tatsächlichen Testnutzernamen einsetzen. Das Beispiel setzt genau einen angeschlossenen Emulator voraus.
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb shell am instrument -w -e class com.example.fitnessapp.auth.LiveWorkoutSyncTest -e liveAccount demo de.abtismus.fitness.dev.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Bei erfolgreicher Ausführung stehen zwei Punkte hinter `LiveWorkoutSyncTest:..` und am Ende `OK (2 tests)`. Die Schlusszeile allein reicht zur Kontrolle nicht aus, da der Runner auch übersprungene Tests mitzählt. Der Test erneuert die Sitzung, prüft das aktive Profil über `/me` und bricht vor dem ersten Trainingsupload ab, falls Nutzername oder Profil abweichen oder der Server bereits Trainings auflistet.
+
+- Zwei isolierte SQLite-Datenbanken simulieren zwei Installationen. Ein laufendes Training bleibt lokal. Nach Abschluss folgen Upload, Download, konkurrierende Notizänderungen, Konfliktentscheidung und Löschung.
+- Ein Test verwirft nach erfolgreichem POST und PUT jeweils die Antwort unmittelbar vor der lokalen Bestätigung. Beim erneuten Abgleich müssen Anzahl und Serverversion stabil bleiben.
+
+Die Tests entfernen ihre selbst erzeugten Trainings per API. Die gelöschten UUIDs bleiben serverseitig reserviert. Bei einem Abbruch ohne erreichbares Backend kann ein Testtraining übrig bleiben. Vor dem nächsten Lauf das Wegwerfkonto prüfen oder ein neues verwenden.
+
 ## Übernahme und Backups
 
 Die Gastübernahme übernimmt die UUID und stellt die Trainings für das Zielkonto als neu bereit. Neue ZIP-Backups bewahren die UUID. Ältere Backups bis Datenbankversion 5 erhalten beim Einlesen neue UUIDs, da zuvor keine geräteübergreifende Identität existierte.

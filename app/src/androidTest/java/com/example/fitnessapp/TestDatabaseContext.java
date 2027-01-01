@@ -9,9 +9,9 @@ import java.io.File;
 import java.util.UUID;
 
 /** Instrumentation runs as the app UID, so isolate fixtures in unique cache files. */
-final class TestDatabaseContext extends ContextWrapper {
+public final class TestDatabaseContext extends ContextWrapper {
     private final String prefix = "tracking-test-" + UUID.randomUUID() + "-";
-    TestDatabaseContext(Context context) { super(context); }
+    public TestDatabaseContext(Context context) { super(context); }
     @Override public Context getApplicationContext() { return this; }
     @Override public SharedPreferences getSharedPreferences(String name, int mode) {
         return super.getSharedPreferences(prefix + name, mode);
